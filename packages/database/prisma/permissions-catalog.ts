@@ -59,6 +59,14 @@ export const PERMISSION_CATALOG: Array<{ key: string; description: string; modul
   { key: 'users.invite', description: 'Invitar usuarios a la empresa', module: 'users' },
   { key: 'users.remove', description: 'Remover usuarios de la empresa', module: 'users' },
   { key: 'users.update', description: 'Actualizar el rol de un usuario', module: 'users' },
+  {
+    key: 'account.read',
+    description: 'Consultar el catalogo de cuentas contables',
+    module: 'account',
+  },
+  { key: 'account.create', description: 'Crear cuentas contables', module: 'account' },
+  { key: 'account.update', description: 'Editar cuentas contables', module: 'account' },
+  { key: 'account.deactivate', description: 'Desactivar cuentas contables', module: 'account' },
 ];
 
 /**
@@ -72,6 +80,10 @@ export const PERMISSION_CATALOG: Array<{ key: string; description: string; modul
 export const ROLE_PERMISSIONS: Partial<Record<RoleName, string[]>> = {
   ADMINISTRADOR: PERMISSION_CATALOG.map((p) => p.key),
   CONTADOR: [
+    'account.read',
+    'account.create',
+    'account.update',
+    'account.deactivate',
     'company.read',
     'journal.read',
     'journal.create',
@@ -88,6 +100,7 @@ export const ROLE_PERMISSIONS: Partial<Record<RoleName, string[]>> = {
     'document.download',
   ],
   AUXILIAR: [
+    'account.read',
     'company.read',
     'journal.read',
     'journal.create',
@@ -100,6 +113,7 @@ export const ROLE_PERMISSIONS: Partial<Record<RoleName, string[]>> = {
     'document.download',
   ],
   SUPERVISOR: [
+    'account.read',
     'company.read',
     'journal.read',
     'journal.approve',
@@ -109,6 +123,7 @@ export const ROLE_PERMISSIONS: Partial<Record<RoleName, string[]>> = {
     'cfdi.read',
   ],
   AUDITOR: [
+    'account.read',
     'company.read',
     'journal.read',
     'sat.download',

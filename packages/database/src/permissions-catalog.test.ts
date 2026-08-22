@@ -151,6 +151,10 @@ describe('BR-PERM-004 (docs/04) coincide con el catalogo sembrado', () => {
   it('la tabla se pudo leer y contiene todas las claves de Documento/CFDI', () => {
     expect(seccion.startsWith('#### BR-PERM-004')).toBe(true);
     expect([...new Set(filas.map((f) => f.clave))].sort()).toEqual([
+      'account.create',
+      'account.deactivate',
+      'account.read',
+      'account.update',
       'cfdi.cancel',
       'cfdi.generate',
       'cfdi.read',
