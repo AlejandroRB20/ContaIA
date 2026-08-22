@@ -280,7 +280,7 @@ Adopción de OCR o IA **con coste o créditos** antes de la persistencia; increm
   - Prohibido inferir zona horaria por cualquier vía (`Date`, `new Date()`, `Date.parse()`, sufijo `Z`, UTC, `America/Mexico_City`, zona del host).
   - La corrección se ejecuta como **tarea arquitectónica independiente**, con **migración correctiva nueva** — nunca editando migraciones ya aplicadas (mismo principio de D-008).
   - `E5-S3-T06` **no se inicia** hasta que esta corrección quede cerrada por auditoría independiente.
-- **Estado de ejecución de la parte 3: IMPLEMENTADA el 2026-08-04.** Una primera ejecución (2026-08-02) se detuvo antes de tocar nada porque el servidor PostgreSQL no respondía y **no podía demostrarse que la tabla `cfdis` estuviera vacía** — se aplicó la regla de no afirmar ausencia de datos por suposición. Reanudada con la base disponible, se verificó por consulta directa `SELECT COUNT(*) FROM cfdis` = **0**, tanto antes de generar la migración como antes de aplicarla. Al no existir filas, la cláusula `USING` no evalúa ningún valor: **no se convirtió ningún instante**, no se usó `AT TIME ZONE`, no se usó `issued_at::text` y no se asumió UTC.
+- **Estado de ejecución de la parte 3: IMPLEMENTADA el 2026-08-03.** _(Ajuste cronológico 2026-08-03, sin cambio arquitectónico: este registro decía antes «2026-08-04». La fecha provenía del nombre de la migración `20260804013104_…`, que Prisma genera en **UTC**; convertido a la hora local del repositorio (`-06:00`) equivale a `2026-08-03 19:31:04`, once minutos antes del commit de implementación `6934b26` (`2026-08-03 19:42:21 -06:00`). Ningún commit del repositorio tiene fecha local posterior a `2026-08-03`. El nombre de la migración **no se modifica** — es un artefacto aplicado e inmutable (principio de D-008). Nótese que el error documental era exactamente el modo de falla que esta decisión existe para prohibir: adoptar un instante UTC como si fuera una fecha local.)_ Una primera ejecución (2026-08-02) se detuvo antes de tocar nada porque el servidor PostgreSQL no respondía y **no podía demostrarse que la tabla `cfdis` estuviera vacía** — se aplicó la regla de no afirmar ausencia de datos por suposición. Reanudada con la base disponible, se verificó por consulta directa `SELECT COUNT(*) FROM cfdis` = **0**, tanto antes de generar la migración como antes de aplicarla. Al no existir filas, la cláusula `USING` no evalúa ningún valor: **no se convirtió ningún instante**, no se usó `AT TIME ZONE`, no se usó `issued_at::text` y no se asumió UTC.
   - Migración correctiva nueva: `20260804013104_preserve_cfdi_local_issue_datetime`. No se editó ninguna migración previamente aplicada (principio de D-008).
   - Se usó `ALTER COLUMN ... TYPE` en lugar del `DROP` + `ADD COLUMN` que Prisma genera por defecto, para conservar la posición ordinal de la columna física; verificado en una base de pruebas desechable que PostgreSQL preserva `NOT NULL` y reconstruye el índice dependiente conservando su nombre (`cfdis_company_id_issued_at_idx`).
   - Verificación posterior a aplicar: `character varying(19)`, `NOT NULL`, índice presente, 0 filas, sin migraciones pendientes y sin drift de schema.
@@ -290,6 +290,582 @@ Adopción de OCR o IA **con coste o créditos** antes de la persistencia; increm
   - `E5-S3-T07`–`T12` conservan su estado vigente (`BLOCKED`). Sprint 3 continúa `IN_PROGRESS`.
   - La forma de respuesta de API-0027 (Addendum §13.1) se actualizó a `issuedAtLocal` con su formato explícito. Los endpoints siguen "Por implementar", así que no hubo código de API afectado.
   - Esta decisión **no modifica** D-007 ni D-008, y **no resuelve** Q-001.
-- **Responsable:** Claude Code (Principal Software Architect / Data Modeling Engineer), registrando la evidencia normativa y la autorización expresa del responsable de producto en la sesión del 2026-08-02, y ejecutando la implementación el 2026-08-04 tras verificar la seguridad de la migración.
+- **Responsable:** Claude Code (Principal Software Architect / Data Modeling Engineer), registrando la evidencia normativa y la autorización expresa del responsable de producto en la sesión del 2026-08-02, y ejecutando la implementación el 2026-08-03 tras verificar la seguridad de la migración.
 - **Auditoría final independiente `READ ONLY` (Codex, 2026-08-03) sobre HEAD `6934b26f6f568c27d697f8c3f31cebaddb0261a0`: `PASSED`.** Confirma la preservación determinista de la fecha local sin inferencia de zona horaria, el contrato `issuedAtLocal: string`, la persistencia `VARCHAR(19)`, la migración correctiva segura sobre tabla vacía, la conservación del índice y la revalidación de los contratos previamente aprobados de Sprint 1 y Sprint 2, sin regresiones de atomicidad ni persistencia. `I-14` e `I-15` quedan **`RESOLVED`**. Evidencia: [`D-009_FINAL_AUDIT.md`](../docs/engineering/audits/D-009_FINAL_AUDIT.md). `E5-S3-T06` queda habilitada para implementación, no iniciada.
-- **Estatus:** **APROBADA · IMPLEMENTADA · PASSED** en sus tres partes. Partes 1 y 2 (namespace TFD y prohibición de conversión) registradas en Addendum §5.3quater. Parte 3 (contrato `issuedAtLocal`, schema y migración correctiva) aplicada el 2026-08-04 y cerrada por auditoría final independiente `READ ONLY` el 2026-08-03 — historial: `READY_FOR_AUDIT` → auditoría Codex `PASSED`.
+- **Estatus:** **APROBADA · IMPLEMENTADA · PASSED** en sus tres partes. Partes 1 y 2 (namespace TFD y prohibición de conversión) registradas en Addendum §5.3quater. Parte 3 (contrato `issuedAtLocal`, schema y migración correctiva) aplicada el 2026-08-03 y cerrada por auditoría final independiente `READ ONLY` el mismo día — historial: `READY_FOR_AUDIT` → auditoría Codex `PASSED`.
+
+---
+
+## D-010 — Platform Admin no hereda autorización company-scoped
+
+- **Fecha:** 2026-08-04
+- **Origen:** auditoría independiente de navegación (veredicto `RECHAZADO`, bloqueador 1 `CRÍTICO`) y análisis de confirmación contra el código sobre HEAD `b5b289d32fdcc8d7ab61fd62ecfe0316b8c75be8`.
+
+### Contexto
+
+`isPlatformAdmin` es un booleano de `User` (`packages/database/prisma/schema.prisma`) que identifica al personal interno de ContaIA. El propio schema lo describe correctamente: un Usuario con `isPlatformAdmin=true` y sin Membership «nunca hereda una Membership de Empresa cliente por defecto». `D-002` estableció que el Administrador de plataforma ve todas las Empresas sin sostener Membership en ninguna, y los cuatro guards del backend implementan esa lectura universal con un retorno incondicional.
+
+El acceso legítimo de soporte a datos de una Empresa cliente ya está diseñado: `BR-SEC-004` y `BR-AUD-003` exigen **motivo registrado previamente**, `SEC-REQ-0007` lo eleva a requisito de seguridad, y `API-0053` (`POST /admin/support-access`) es su contrato. Ese endpoint pertenece al módulo Administration, **Fase 8**, y **no está implementado** — determinación ya registrada en `docs/engineering/EWO-004_USER_RBAC_REPORT.md` §10.2.
+
+### Problema
+
+El bypass de los guards no es el defecto. El defecto es que **la denegación es opt-in por endpoint**.
+
+`CompanyGuard` retorna `true` para un Administrador de plataforma **sin asignar `request.membership`**. El único control que convierte esa ausencia en un rechazo es el decorador `@Company()`, cuya función `extractMembership()` lanza `PlatformAdminWithoutSupportAccessException` (403). En consecuencia, un endpoint company-scoped queda protegido **solo si quien lo escribió recordó inyectar `@Company()`**. Es un patrón fail-open por omisión: la superficie insegura crece sola cada vez que se añade un controlador.
+
+`EWO-004` §10.3 aplicó esa protección el 2026-07-21 como «medida temporal y mínima», enumerando manualmente los cuatro endpoints que existían entonces. Los endpoints creados después no la heredaron, porque nada la impone estructuralmente.
+
+### Evidencia
+
+Verificada por lectura directa del código, no aceptada del informe de auditoría:
+
+| Ubicación                                                                          | Hecho                                                                                           |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `apps/api/src/common/guards/company.guard.ts` línea 33                             | `if (request.user.isPlatformAdmin) return true;` — sin asignar `request.membership`             |
+| `apps/api/src/common/guards/permission.guard.ts` línea 33                          | Bypass incondicional equivalente                                                                |
+| `apps/api/src/common/guards/role.guard.ts` línea 34                                | Bypass incondicional equivalente                                                                |
+| `apps/api/src/common/guards/ownership.guard.ts` línea 18                           | Bypass incondicional equivalente                                                                |
+| `apps/api/src/modules/roles-permissions/services/memberships.service.ts` línea 302 | `assertActorIsCompanyAdmin` retorna temprano si `actor?.isPlatformAdmin`                        |
+| `apps/api/src/common/decorators/company.decorator.ts` líneas 12-18                 | `extractMembership()` — único control compensatorio, opt-in                                     |
+| `apps/api/src/common/guards/company.guard.spec.ts` línea 35                        | Prueba que **afirma el bypass como correcto**                                                   |
+| `apps/api/src/modules/documents/documents-authorization.service.ts` líneas 18-26   | Única capa que cierra correctamente: «Deliberadamente NO distingue Administrador de plataforma» |
+
+**Seis endpoints confirmados sin control compensatorio** — la auditoría independiente había reportado tres; el análisis contra el código encontró tres más:
+
+| Endpoint                                        | Capacidad expuesta                                       | ¿Reportado por la auditoría? |
+| ----------------------------------------------- | -------------------------------------------------------- | ---------------------------- |
+| `PATCH /v1/companies/:companyId/fiscal-profile` | Modificar régimen fiscal de cualquier Empresa            | Sí                           |
+| `PATCH /v1/companies/:companyId/address`        | Modificar domicilio fiscal de cualquier Empresa          | Sí                           |
+| `PATCH /v1/companies/:companyId/settings`       | Modificar configuración regional de cualquier Empresa    | Sí                           |
+| `GET /v1/companies/:companyId/memberships`      | Leer PII de terceros (correos, roles, `isOwner`)         | **No**                       |
+| `PATCH /v1/memberships/:membershipId`           | Cambiar el Rol de cualquier usuario en cualquier Empresa | **No**                       |
+| `DELETE /v1/memberships/:membershipId`          | Revocar cualquier Membership                             | **No**                       |
+
+Las dos últimas, combinadas, permiten tomar control efectivo de un tenant cliente.
+
+**Calibración de explotabilidad.** El ataque requiere una cuenta con `isPlatformAdmin=true`. El campo es `@default(false)`, ningún endpoint lo asigna y el seed no crea ninguna cuenta así — solo puede establecerse por escritura directa en base de datos. Por tanto **no es escalación cross-tenant para un usuario cliente**: es una falla de límite de privilegio frente a personal interno, sin los controles que `BR-SEC-004` exige. Riesgo de insider o de compromiso de cuenta interna.
+
+**Auditoría existente, insuficiente.** `AuditService` persiste los eventos de `companies.service.ts` de forma append-only con `actorUserId`, estados `before`/`after` y `correlationId`. **No existe campo `reason` ni marca de contexto de soporte.** El registro no distingue un cambio legítimo del Administrador de la Empresa de una modificación unilateral de plataforma — incumpliendo el «motivo registrado previamente» de `BR-SEC-004`.
+
+**Cobertura de pruebas.** Ninguna prueba verifica que los seis endpoints rechacen a un Administrador de plataforma. Las pruebas existentes afirman el bypass como comportamiento correcto. Esa ausencia es la razón directa de que la regresión pasara inadvertida.
+
+### Alternativas
+
+- **(A) Prohibir todo acceso de Platform Admin a rutas company-scoped.** Aislamiento total, complejidad baja. Deja a la plataforma sin ninguna vía de soporte y obliga a rehacer el trabajo al llegar la Fase 8.
+- **(B) Implementar ahora el acceso JIT completo (`API-0053`).** Es el destino correcto y el único que satisface `BR-SEC-004` de forma plena. Requiere modelo nuevo, migración, endpoint, pantalla `PAGE-0033` y lógica de expiración — alcance desproporcionado como respuesta a un defecto de seguridad urgente, y perteneciente a Fase 8 por determinación ya registrada.
+- **(C) Mantener el bypass global actual.** Descartada por los principios de aislamiento absoluto, mínimo privilegio y fail-closed, y por incumplir `BR-SEC-004`/`BR-AUD-003`.
+- **(D) Invertir el control en el punto central de decisión, sin construir todavía el flujo JIT.** `CompanyGuard` deja de retornar `true` incondicionalmente y pasa a resolver un contexto de empresa autorizado: o Membership activa, o concesión de soporte vigente. Mientras `API-0053` no exista, la segunda rama no puede satisfacerse nunca y el guard deniega siempre.
+
+### Análisis
+
+Se adopta **(D)**.
+
+El razonamiento decisivo es que **(A), (B) y (C) responden a la pregunta equivocada**. Las tres discuten _qué debe poder hacer_ un Administrador de plataforma; ninguna corrige _dónde se decide_. Mientras la denegación siga distribuida entre N controladores, cualquier respuesta correcta se degrada sola con el siguiente endpoint que se escriba.
+
+(D) mueve el punto de control de N controladores a **uno**. Con ello un endpoint company-scoped nuevo nace protegido por omisión en lugar de expuesto por omisión — se elimina la **clase** de defecto, no sus seis instancias actuales.
+
+(D) entrega además el comportamiento observable de (A) de inmediato — 403 en toda ruta company-scoped — y deja (B) como la extensión de una sola rama condicional, sin retrabajo ni contrato que rehacer. No requiere migración, lo que mantiene el rollback trivial: una consideración material tratándose de una corrección de seguridad que debe poder revertirse sin tocar datos.
+
+`@Company()` conserva su 403 como defensa en profundidad: dos controles independientes, no uno redundante.
+
+### Decisión
+
+Toda operación company-scoped exige un **contexto de empresa autorizado**, resuelto en el punto central de decisión y denegado por defecto. `isPlatformAdmin` deja de satisfacer por sí solo cualquier autorización sobre datos de una Empresa cliente.
+
+### Contrato vinculante
+
+1. `isPlatformAdmin` **no representa una Membership implícita** en ninguna Empresa.
+2. Toda operación company-scoped requiere **Membership activa y autorizada**, o una **concesión futura de soporte JIT** válida, temporal, explícita y auditable.
+3. Mientras el sistema JIT definido conceptualmente por `API-0053` no esté implementado, un Platform Admin sin Membership **debe recibir `403`** en rutas company-scoped.
+4. La autorización debe ser **fail-closed en el punto central de decisión**.
+5. El guard empresarial **resuelve un contexto autorizado o deniega** — no existe tercer resultado.
+6. La seguridad **no puede depender** de que cada controlador recuerde agregar `@Company()`.
+7. `@Company()` **permanece** como defensa en profundidad.
+8. Los bypasses incondicionales de `PermissionGuard`, `RoleGuard`, `OwnershipGuard` y `assertActorIsCompanyAdmin` **deben alinearse** con el contexto empresarial autorizado.
+9. Esta decisión **restringe el alcance de `D-002`, no la deroga**.
+10. `D-002` puede seguir permitiendo operaciones administrativas globales **expresamente clasificadas como platform-scoped**.
+11. Los **intentos denegados** de acceso company-scoped por Platform Admin deben ser auditables.
+12. El futuro soporte JIT deberá incluir **motivo, alcance, aprobación, expiración y trazabilidad**.
+
+### Impacto
+
+- **Backend:** cuatro guards y `assertActorIsCompanyAdmin`. Sin cambios en controladores.
+- **API:** seis endpoints pasan de `200` a `403` para Platform Admin sin Membership. **No es cambio de contrato público**: el `403` ya está documentado como respuesta válida de esas rutas y ningún usuario con Membership cambia de comportamiento.
+- **Base de datos:** **ninguno**. Sin migración, sin modelo nuevo.
+- **Frontend:** ninguno.
+- **Pruebas:** carga alta y deliberada — una prueba de rechazo por cada endpoint company-scoped, más una prueba de que un endpoint nuevo sin `@Company()` sigue protegido.
+- **Auditoría/observabilidad:** registro del intento denegado, con la capacidad vigente del `AuditService`, sin inventar un contexto JIT que aún no existe.
+- **EWO-005:** ninguno. No comparte superficie con el worker XML ni con `E5-S3-T06`.
+
+### Riesgos
+
+- **Flujos internos dependientes del bypass.** Mitigación: inventariarlos antes de modificar los guards. No se conoce ninguno; la afirmación debe verificarse, no asumirse.
+- **Falsa sensación de cumplimiento de `BR-SEC-004`.** Esta decisión **no** implementa el motivo registrado — solo cierra el acceso no autorizado. `BR-SEC-004` seguirá parcialmente incumplida en su parte positiva (dar soporte con motivo) hasta que `API-0053` exista. Debe declararse así, sin presentarlo como resuelto.
+- **Presión operativa futura por reabrir el bypass** ante una necesidad urgente de soporte. Mitigación: el contrato prohíbe expresamente el acceso global irrestricto; la vía es `API-0053`, no una excepción puntual.
+
+### Compatibilidad con D-002
+
+`D-002` estableció el patrón Membership como modelo de multi-tenancy y registró que el Administrador de plataforma ve todas las Empresas sin sostener Membership. **`D-010` no deroga `D-002`**: restringe su alcance.
+
+- Lo que `D-002` conserva: el patrón Membership; la existencia del Administrador de plataforma como rol de plataforma sin Membership de Empresa; su capacidad de operar sobre recursos **platform-scoped**.
+- Lo que `D-010` restringe: la lectura de «ve todas las Empresas» deja de traducirse en autorización automática sobre rutas **company-scoped**. Ver todas las Empresas como agregado de plataforma y operar sobre los datos de una Empresa cliente son capacidades distintas; `D-002` no las distinguió y la implementación las fusionó.
+- Regla de precedencia: ante conflicto entre `D-002` y `D-010` sobre una ruta company-scoped, **prevalece `D-010`**.
+
+### Validación
+
+La implementación de esta decisión (tarea `T01` de `EWO-SEC-NAV-001`) se considera correcta solo si:
+
+1. Los seis endpoints confirmados devuelven `403` a un Platform Admin sin Membership.
+2. Un endpoint company-scoped nuevo nace protegido **aunque omita `@Company()`**.
+3. Ningún guard conserva un bypass universal incompatible con el contrato.
+4. **No se crea Membership implícita**, rol sintético, `isOwner` artificial ni permiso derivado de un rol inexistente.
+5. **No se implementa `API-0053`** en esta corrección.
+6. Existen pruebas directas y de regresión por endpoint.
+7. El intento denegado queda registrado con la capacidad vigente, **sin inventar un contexto JIT**.
+
+Verificación independiente `READ ONLY` por Codex, conforme a `AI_PLAYBOOK.md`. Esta decisión **no puede autocertificarse**.
+
+### Historial
+
+- **2026-07-19** — `D-002` registra el patrón Membership y la lectura universal del Administrador de plataforma.
+- **2026-07-21** — `EWO-004` §10.1/§10.3 detecta que cuatro endpoints producían `500` no controlado y aplica `@Company()` como protección temporal y mínima, enumerándolos manualmente. Determina que `API-0053` pertenece a Fase 8.
+- **2026-08-03** — auditoría independiente de navegación emite `RECHAZADO` con bloqueador 1 `CRÍTICO`.
+- **2026-08-04** — confirmación contra el código sobre HEAD `b5b289d3`: hallazgo `CONFIRMADO`, con seis endpoints expuestos en lugar de los tres reportados. Se registra `D-010`.
+- **2026-08-04** — implementación de `T01`: los cuatro guards y `assertActorIsCompanyAdmin` alineados al contrato; `T01` pasa a `IMPLEMENTADA · PENDIENTE DE AUDITORÍA`.
+- **2026-08-04** — auditoría independiente de `T01` devuelve `PENDIENTE DE CORRECCIÓN` (tres hallazgos `MEDIO`/`MEDIO`/`BAJO`, ninguno sobre la corrección de seguridad en sí: cobertura de pruebas HTTP autenticadas, estados documentales contradictorios entre `T01` y `D-010`, y ausencia de prueba directa del listener de auditoría). Los tres se corrigen sin tocar el diseño de los guards ni del evento — `T01` pasa a `IMPLEMENTADA · PENDIENTE DE REAUDITORÍA`; `D-010` pasa a `IMPLEMENTADA · PENDIENTE DE AUDITORÍA FINAL`.
+- **2026-08-04** — auditoría final independiente `READ ONLY` de Codex sobre `T01` ([`EWO-SEC-NAV-001-T01_FINAL_AUDIT.md`](../docs/engineering/audits/EWO-SEC-NAV-001-T01_FINAL_AUDIT.md)): veredicto **`PASSED CON OBSERVACIONES`** (un hallazgo `BAJO` no bloqueante — encabezado de fecha desfasado en `AI_CONTEXT.md`, corregido en este mismo cierre). `T01` cierra `PASSED`; `D-010` cierra **`IMPLEMENTADA · PASSED`**.
+
+### Estado
+
+- **Responsable:** Claude Code (Principal Software Architect), redactando el análisis y el contrato por encargo del responsable de producto de ContaIA.
+- **Estatus:** **IMPLEMENTADA · PASSED** (cierre administrativo 2026-08-04). `T01` de [`EWO-SEC-NAV-001`](../docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) implementada el 2026-08-04; auditoría final independiente `READ ONLY` de Codex: `PASSED CON OBSERVACIONES` — [`EWO-SEC-NAV-001-T01_FINAL_AUDIT.md`](../docs/engineering/audits/EWO-SEC-NAV-001-T01_FINAL_AUDIT.md). Una observación `BAJO` (T01-OBS-01), no bloqueante, registrada como seguimiento. No modifica `D-001`–`D-009` salvo la restricción de alcance sobre `D-002` documentada arriba.
+
+---
+
+## D-011 — Permisos de lectura de CFDI para Auditor y Supervisor; separación de `document.download`
+
+- **Fecha:** 2026-08-04
+- **Origen:** bloqueador 3 (`ALTO`) de la auditoría independiente de navegación, confirmado contra el catálogo de permisos y la documentación.
+
+### Contexto
+
+`docs/04_BUSINESS_RULES.md` §5.1 fija la matriz de acceso base por rol y otorga al **Auditor** «Acceso a evidencia/auditoría: Sí, solo lectura» y al **Supervisor** «Sí». El catálogo implementado en `packages/database/prisma/seed.ts` concede al Auditor `['company.read', 'journal.read', 'sat.download', 'document.read']` y al Supervisor `['company.read', 'journal.read', 'journal.approve', 'sat.download', 'document.read']` — **ninguno de los dos recibe `cfdi.read`**.
+
+La clave `cfdi.read` existe únicamente en el árbol de trabajo sin commitear, concedida a Contador y Auxiliar. Ningún endpoint la exige todavía: el módulo `apps/api/src/modules/cfdi/` contiene repositorios y persistencia, **sin controlador**. `API-0027` no está implementada.
+
+### Problema
+
+Las fuentes documentales se contradicen entre sí, y una se contradice **consigo misma**:
+
+| Fuente                                                 | Afirmación sobre el Auditor                                                       |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `docs/04_BUSINESS_RULES.md` §5.1                       | «Solo lectura», con acceso a evidencia/auditoría. No menciona CFDI explícitamente |
+| `docs/31_MASTER_SCREEN_MAP.md` línea 78                | Consulta «contabilidad, **fiscal** y auditoría» → incluye fiscal                  |
+| `docs/31_MASTER_SCREEN_MAP.md` línea 120 (`PAGE-0020`) | Roles: «Auxiliar, Contador» → **excluye** al Auditor **y al Administrador**       |
+| `docs/32_MASTER_NAVIGATION_ARCHITECTURE.md` línea 246  | Consulta «Contabilidad, **Fiscal** y auditoría» → incluye fiscal                  |
+| `docs/08_API_DESIGN.md` línea 188 (`API-0027`)         | «Administrador, Contador, Auxiliar» → excluye al Auditor y al Supervisor          |
+| `seed.ts` línea 136                                    | Sin `cfdi.read`                                                                   |
+
+`docs/31` línea 78 contradice a `docs/31` línea 120. `docs/31` línea 120 contradice a `API-0027` al omitir al Administrador. La matriz de permisos **no es derivable** del conjunto documental.
+
+Existe además una imprecisión independiente: `API-0026` (descarga del archivo original) **no tiene clave de permiso propia** en el catálogo. Quedaría cubierta por `document.read`, descrita como «Consultar documentos y su estado». Obtener el binario original es una capacidad materialmente distinta de consultar metadatos, y unificarlas impide conceder consulta sin conceder descarga — contrario al principio de mínimo privilegio.
+
+### Alternativas
+
+- **(A) Sincronización documental sin cambio de permisos.** Corregir `docs/31` y `docs/32` para alinearlos con `seed.ts` y `API-0027`, dejando al Auditor sin `cfdi.read`. Mínimo cambio; deja al rol auditor sin acceso al soporte fiscal de los asientos que sí puede leer.
+- **(B) Conceder `cfdi.read` a Auditor y Supervisor**, corrigiendo `docs/31` línea 120 y `API-0027`.
+- **(C) Conceder acceso fiscal amplio al Auditor**, incluyendo descarga de XML y exportación. Rechazada: excede «solo lectura» de `docs/04` §5.1 y crea capacidades no soportadas por ninguna fuente.
+
+### Análisis
+
+Se adopta **(B)**.
+
+`docs/04_BUSINESS_RULES.md` §5.1 es la autoridad aplicable de mayor rango: ninguna decisión previa cubre esta materia, y `docs/31`/`docs/32` son **Draft v0.1 sin versionar**, expresamente subordinados a `docs/14` y `docs/08` por su propio encabezado de control.
+
+El argumento sustantivo es de coherencia interna: al Auditor ya se le concede `journal.read`. En el marco fiscal mexicano el CFDI es el soporte legal de los asientos contables. Conceder lectura del asiento y negar lectura del comprobante que lo sustenta deja al rol incapaz de ejercer la función que lo define, mientras que `docs/04` §5.1 le otorga expresamente acceso a evidencia. La misma lógica aplica al Supervisor, que aprueba casos sensibles y a quien `docs/04` §5.1 concede acceso a evidencia — la auditoría independiente no lo señaló; se resuelve aquí para no dejar la matriz a medias.
+
+`(C)` se rechaza porque descargar el XML original es acceso al binario, gobernado por la clave separada que esta misma decisión ordena evaluar, no por `cfdi.read`.
+
+### Decisión
+
+Se concede `cfdi.read` a Auditor y Supervisor, estrictamente como capacidad de lectura, y se ordena resolver `document.download` como clave separada.
+
+### Contrato vinculante
+
+1. **Auditor** recibe `cfdi.read`.
+2. **Supervisor** recibe `cfdi.read`.
+3. **Contador** conserva `cfdi.read`.
+4. **Auxiliar** conserva `cfdi.read` conforme al catálogo vigente.
+5. **Estudiante** no recibe `cfdi.read` (opera en sandbox, sin permisos reales).
+6. `cfdi.read` permite **únicamente lectura**: listar, ver resumen y ver datos fiscales estructurados.
+7. `cfdi.read` **no permite** generar, cancelar, modificar ni eliminar.
+8. Los CFDI extraídos son **inmutables**: `BR-CFDI-001`/`BR-CFDI-002` y el propio `schema.prisma` establecen que EWO-005 no expone ninguna operación de borrado (`BR-INT-002`). **No deben crearse permisos de modificación o eliminación de CFDI** — son operaciones inexistentes por diseño, no capacidades pendientes.
+9. Debe evaluarse y, si procede, aprobarse la clave separada **`document.download`**.
+10. **`document.read` no debe asumirse equivalente a descargar el binario original.**
+
+### Distinción normativa de recursos
+
+Cinco recursos distintos, que la documentación venía tratando como uno:
+
+| Recurso                             | Naturaleza                                         | Clave que lo gobierna                                |
+| ----------------------------------- | -------------------------------------------------- | ---------------------------------------------------- |
+| Documento — metadatos               | Nombre, tipo, estado, fecha, uploader              | `document.read`                                      |
+| Documento — archivo original        | Binario en almacenamiento de objetos               | **`document.download`** (a resolver en `T03`)        |
+| CFDI — datos fiscales estructurados | Emisor, receptor, conceptos, importes, impuestos   | `cfdi.read`                                          |
+| CFDI — XML original                 | El binario del comprobante; es el Documento origen | **`document.download`** (a resolver en `T03`)        |
+| Evidencia de auditoría              | Registro de Trazabilidad                           | `API-0049`/`API-0050`, módulo Audit, no implementado |
+
+El XML original de un CFDI **no** se gobierna por `cfdi.read`: es el archivo del Documento y se rige por la clave de descarga.
+
+### Impacto
+
+- **Base de datos:** ninguno estructural. Reseed del catálogo `Permission`/`RolePermission`.
+- **Backend:** ninguno inmediato — `API-0027` no está implementada. La clave se exigirá cuando el controlador exista.
+- **API:** corrección de la lista de roles de `API-0027` en `docs/08_API_DESIGN.md`.
+- **Documentación:** `docs/04` §5.1 como matriz canónica; corrección de `docs/31` líneas 78 y 120, `docs/32` línea 246 y `API-0027`.
+- **Frontend:** el filtrado cosmético de navegación deberá reflejar la clave; la autorización real permanece server-side.
+- **Seguridad:** amplía lectura de datos fiscales a dos roles adicionales. Sin capacidad de escritura nueva.
+
+### Riesgos
+
+- **Ampliación de superficie de lectura de datos fiscales.** Mitigación: estrictamente lectura; sin descarga de binario, que queda gobernada por clave separada.
+- **`document.download` podría no aprobarse en `T03`**, dejando la descarga cubierta por `document.read`. Debe reportarse como pendiente explícito, no resolverse por omisión.
+- **Ejecución fuera de orden.** La concesión debe aplicarse junto con el endpoint que la exige; conceder una clave que ningún guard verifica genera falsa señal de protección.
+
+### Validación
+
+1. Existe una matriz única por acción, sin contradicción entre `docs/04`, `docs/08`, `docs/31`, `docs/32` y `seed.ts`.
+2. Auditor y Supervisor reciben únicamente lectura de CFDI.
+3. No aparecen permisos de escritura sobre CFDI.
+4. La descarga de archivos queda resuelta explícitamente — concedida o denegada, nunca implícita.
+
+### Estado
+
+- **Responsable:** Claude Code (Principal Software Architect), por encargo del responsable de producto de ContaIA.
+- **Estatus:** **IMPLEMENTADA · PENDIENTE DE AUDITORÍA.** `cfdi.read` concedido a Auditor y Supervisor en `packages/database/prisma/permissions-catalog.ts` (catálogo importado por `seed.ts`); Contador y Auxiliar lo conservan; Estudiante sigue sin él. `document.download` **aprobado por decisión explícita del responsable de producto (2026-08-05)** y creado como clave independiente en el catálogo, concedida a Administrador, Contador, Auxiliar, Supervisor y Auditor; Estudiante no la recibe. **Ratificado técnicamente el 2026-08-06** (`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md` §21): la clave separada es la única de las tres opciones evaluadas (crearla / no crearla nunca / integrarla en `document.read`) compatible con BR-PERM-001 y con el punto 10 de este contrato; se corrigió además el residuo documental que §20 dio por cerrado sin estarlo (`docs/15` afirmaba que la clave seguía sin aprobar; `docs/08` `API-0026` no exigía ninguna clave). Sin cambio de contrato vinculante ni de catálogo. No marcado `PASSED` — la certificación requiere auditoría independiente `READ ONLY` de Codex.
+
+### Historial
+
+- **2026-08-04** — se registra `D-011` (bloqueador 3, `ALTO`, de la auditoría independiente de navegación). `seed.ts` no modificado. Estatus inicial: `APROBADA · PENDIENTE DE IMPLEMENTACIÓN`.
+- **2026-08-04** — implementación de `T03` (parcial): se concede `cfdi.read` a Auditor y Supervisor en el catálogo sembrado; se sincroniza la documentación de `docs/04`, `docs/08`, `docs/31`, `docs/15` y `docs/16` a la misma matriz. `document.download` queda explícitamente **sin resolver** — no está aprobada en ninguna fuente canónica, por lo que no se crea la clave; ver hallazgo en `EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md` §19. `D-011` pasa a `PARCIALMENTE IMPLEMENTADA · PENDIENTE DE AUDITORÍA`.
+- **2026-08-05** — resolución de `document.download`: el responsable de producto aprueba la clave independiente para Administrador, Contador, Auxiliar, Supervisor y Auditor (Estudiante excluida); se crea en `packages/database/prisma/permissions-catalog.ts`, `seed.ts` la consume sin cambio adicional (ya importaba el catálogo canónico); se corrige `API-0028` en `docs/08_API_DESIGN.md` (omitía a Administrador pese a poseer todos los permisos, hallazgo `BAJO` de `EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md` §19); se actualiza `docs/04_BUSINESS_RULES.md` BR-PERM-004. `D-011` pasa a `IMPLEMENTADA · PENDIENTE DE AUDITORÍA`; ver `EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md` §20.
+- **2026-08-06** — ratificación arquitectónica y cierre documental de `T03` (§21 del plan). Se verifica que la clave separada respeta mínimo privilegio, escalabilidad, consistencia, `BR-SEC` y `BR-PERM`, y se descartan las alternativas de no crearla o integrarla en `document.read`. Se corrigen ocho contradicciones residuales (`docs/15` `UXF-0011`, `docs/08` `API-0023`–`API-0026`, `docs/04` `BR-PERM-004`, `docs/31` `PAGE-0019`–`PAGE-0023`, `docs/16` `WF-0012`/`WF-0013`/`WF-0015`/`WF-0016` —incluida la omisión de Administrador que la sección _Problema_ de esta misma decisión ya había señalado—, `docs/11` §9) y se añade una prueba automatizada que compara `BR-PERM-004` contra el catálogo sembrado, verificada por mutación. Catálogo, `seed.ts`, `schema.prisma` y el contrato vinculante de esta decisión **sin cambios**. `D-011` continúa `IMPLEMENTADA · PENDIENTE DE AUDITORÍA`.
+
+---
+
+## D-012 — Identidad canónica de navegación de CFDI mediante `documentId`
+
+- **Fecha:** 2026-08-04
+- **Origen:** bloqueador 4 (`ALTO`) de la auditoría independiente de navegación.
+
+### Contexto
+
+El modelo de datos distingue cuatro identificadores, verificados en `packages/database/prisma/schema.prisma`:
+
+| Identificador      | Qué es                                                                     | Cuándo existe             |
+| ------------------ | -------------------------------------------------------------------------- | ------------------------- |
+| `Document.id`      | PK UUID opaca del Documento                                                | Desde `PENDING_UPLOAD`    |
+| `Cfdi.id`          | PK UUID opaca del CFDI. `docs/09` §151 la llama `cfdiId`                   | **Solo tras `PROCESSED`** |
+| `Cfdi.documentId`  | FK 1:1 → `Document`, con `@@unique([documentId, companyId])`               | Con el CFDI               |
+| `Cfdi.folioFiscal` | UUID del Timbre Fiscal Digital (SAT), `@@unique([companyId, folioFiscal])` | Con el CFDI               |
+
+`cfdiId` y `documentId` son UUID **distintos** en relación 1:1. Ninguno deriva del otro.
+
+### Problema
+
+Existen **tres** formas de ruta incompatibles, no dos:
+
+| Fuente                                                                                          | Ruta                                |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `docs/14_INFORMATION_ARCHITECTURE.md` `ROUTE-0019` · `docs/31` `PAGE-0020` · `docs/32` línea 78 | `/{companyId}/fiscal/cfdi/{cfdiId}` |
+| `docs/engineering/EWO-005_DOCUMENTS_FISCAL_PLAN.md` línea 81                                    | `/{companyId}/fiscal/{documentId}`  |
+| `docs/08_API_DESIGN.md` `API-0027`                                                              | `GET /documents/{documentId}/cfdi`  |
+
+No existe traducción canónica documentada entre `cfdiId` y `documentId` para deep links.
+
+### Alternativas
+
+- **(A) Ruta por `documentId`.**
+- **(B) Ruta por `cfdiId`.**
+- **(C) Ruta por UUID fiscal (`folioFiscal`).**
+- **(D) Ruta compuesta o mecanismo de resolución.**
+
+### Análisis
+
+Se adopta **(A)**.
+
+El criterio determinante es la **estabilidad temporal del identificador**. Un Documento en `PENDING_UPLOAD` o `PROCESSING` **no tiene fila `Cfdi`**: `Cfdi.id` no existe todavía. Una ruta parametrizada por `cfdiId` es por tanto irresoluble durante todo el ciclo de procesamiento — precisamente el intervalo en que el usuario quiere seguir el avance de su carga. `documentId` existe desde la creación del registro y no cambia nunca.
+
+**(C)** se rechaza por privacidad: el folio fiscal es un dato fiscal identificable y no debe viajar en URLs, historiales de navegador, logs de servidor ni cabeceras `Referer`. Además su unicidad es solo por Empresa (`@@unique([companyId, folioFiscal])`), no global.
+
+**(B)** y **(D)** introducen una resolución que **(A)** no necesita, y crean una segunda identidad pública para una entidad que ya tiene una.
+
+**(A)** coincide exactamente con `API-0027` (`GET /documents/{documentId}/cfdi`), que ya usa `documentId`: no requiere cambio de contrato de API, solo alineación de la documentación de rutas.
+
+La ruta adoptada es `/{companyId}/documentos/{documentId}/cfdi`, que expresa en la jerarquía de la URL la relación real del modelo — el CFDI es dependiente del Documento, no su par.
+
+### Decisión
+
+`documentId` es la identidad pública de navegación del recurso documental y de su CFDI asociado. La ruta canónica es:
+
+```text
+/{companyId}/documentos/{documentId}/cfdi
+```
+
+### Contrato vinculante
+
+1. Los deep links de CFDI usan **`documentId`**.
+2. `documentId` es la **identidad pública de navegación** del recurso documental.
+3. `cfdiId` permanece como **identificador interno de persistencia** — nunca aparece en una URL.
+4. `folioFiscal` es **criterio de búsqueda, nunca parámetro de ruta**.
+5. La ruta debe funcionar durante `PENDING_UPLOAD`, `PROCESSING`, `PROCESSED` y los estados de fallo permitidos, **incluso cuando todavía no exista una fila `Cfdi`** — en cuyo caso la vista informa el estado, no un error de recurso inexistente.
+6. `GET /documents/{documentId}/cfdi` (`API-0027`) es el **contrato de detalle**; no se modifica.
+7. **No debe existir traducción implícita** entre `cfdiId` y `documentId` en ninguna capa.
+8. **`D-009` y el contrato `issuedAtLocal` permanecen sin cambios.** Esta decisión no los alcanza.
+
+### Clasificación: por qué es una decisión y no una convención de arquitectura de información
+
+Se evaluó registrarla como convención en `docs/14_INFORMATION_ARCHITECTURE.md` en lugar de como decisión numerada. Se descarta por tres razones:
+
+1. **Contradice un documento aprobado.** `docs/14` es fuente de verdad vigente sobre rutas y ya fija `ROUTE-0019` como `/{companyId}/fiscal/cfdi/{cfdiId}`. Cambiar una ruta ya aprobada no es documentar una convención nueva: es revertir una definición existente, y `D-001` sentó el precedente de que una política que altera una convención aprobada del repositorio se registra como decisión.
+2. **Resuelve un conflicto entre fuentes de distinta autoridad**, no una ausencia de norma. Una convención sirve cuando la documentación calla; aquí habla tres veces y de forma incompatible.
+3. **Fija un contrato de privacidad vinculante** — la prohibición de `folioFiscal` en URLs — que excede el alcance de la arquitectura de información y debe ser rastreable como compromiso de seguridad.
+
+`docs/31` y `docs/32` son **Draft v0.1 sin versionar** y declaran en su propio encabezado de control que `docs/14` conserva la autoridad sobre rutas y `docs/08` sobre contratos de API; no pueden por sí solos fundamentar el cambio.
+
+Una vez aprobada, `docs/14` debe incorporarla en `T05`. La decisión es la autoridad; `docs/14` pasa a reflejarla.
+
+### Impacto
+
+- **Backend:** ninguno. `API-0027` ya usa `documentId`.
+- **Base de datos:** ninguno. Sin migración.
+- **Frontend:** rutas de detalle de CFDI. Afecta a `apps/web/src/app/[companyId]/documentos/**`, hoy sin versionar y sin commitear.
+- **Documentación:** `docs/14` `ROUTE-0019`, `docs/31` `PAGE-0020`, `docs/32`, `EWO-005_DOCUMENTS_FISCAL_PLAN.md` línea 81.
+- **Privacidad:** mejora — elimina el dato fiscal de la superficie de URL.
+- **EWO-005:** congela la implementación definitiva del detalle de CFDI hasta cerrar `T04`. No afecta a `E5-S3-T06`.
+
+### Riesgos
+
+- **Invalidación de deep links previos.** Mitigación: no existen usuarios en producción; el costo de adoptarla ahora es nulo y crece con el primer tenant real.
+- **Reproceso del frontend de documentos sin commitear**, construido antes de fijar esta identidad.
+- **Reintroducción de `cfdiId` en URLs** por inercia de `docs/31`/`docs/32`. Mitigación: `T05` debe eliminar las formas retiradas, no solo añadir la nueva.
+
+### Validación
+
+1. Existe una sola ruta canónica en todo el corpus documental y en el frontend.
+2. API, documentación y frontend usan `documentId`.
+3. El flujo funciona aunque todavía no exista una fila `Cfdi`.
+4. `folioFiscal` no aparece en ninguna URL.
+5. `D-009` e `issuedAtLocal` permanecen intactos.
+
+### Estado
+
+- **Responsable:** Claude Code (Principal Software Architect), por encargo del responsable de producto de ContaIA.
+- **Estatus:** **IMPLEMENTADA · PENDIENTE DE AUDITORÍA.** `T04` de [`EWO-SEC-NAV-001`](../docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) implementada el 2026-08-04 (documentación de arquitectura de información: `docs/14`, `docs/31`, `docs/32`, `EWO-005_DOCUMENTS_FISCAL_PLAN.md`; sin cambios de código). **No auditada con veredicto `PASSED`.** No modifica `D-009` ni ninguna decisión `D-001`–`D-009`.
+
+### Historial
+
+- **2026-08-04** — se registra `D-012` (bloqueador 4, `ALTO`, de la auditoría independiente de navegación).
+- **2026-08-04** — implementación de `T04`: `ROUTE-0019` (`docs/14`), `PAGE-0020` (`docs/31`), árbol de navegación (`docs/32`) y tabla de rutas frontend (`EWO-005_DOCUMENTS_FISCAL_PLAN.md`) convergen a `/{companyId}/documentos/{documentId}/cfdi`; `cfdiId` y `folioFiscal` quedan fuera de toda ruta oficial. `D-012` pasa a `IMPLEMENTADA · PENDIENTE DE AUDITORÍA`.
+
+---
+
+## D-013 — Política de folio fiscal duplicado: rechazo automático con `CFDI_DUPLICATE`
+
+- **Fecha:** 2026-08-05
+- **Origen:** pregunta abierta `brain/QUESTIONS.md` Q-001 · riesgo `brain/RISKS.md` R-005 · `docs/engineering/EWO-005_BLOCK_E_ARCHITECTURE_ADDENDUM.md` AD-3 · D-007 §9.3.
+
+### Contexto
+
+La restricción `@@unique([companyId, folioFiscal])` del modelo `Cfdi` impide a nivel de base de datos que dos documentos de la misma empresa compartan folio fiscal (UUID del Timbre Fiscal Digital). El worker `XmlExtractionProcessor` detecta una colisión cuando, al intentar `create()` el registro `Cfdi`, la transacción aborta por violación de la restricción única y la búsqueda posterior confirma que el `Cfdi` existente pertenece a un `documentId` distinto al que se está procesando (Caso F de AD-10.2).
+
+Q-001 registraba tres alternativas sin preseleccionar ninguna: (A) rechazo automático con `CFDI_DUPLICATE`, (B) aceptar y marcar como duplicado no bloqueante, (C) escalar a revisión manual sin estado terminal. Hasta esta decisión, el comportamiento provisional era clasificar el caso como error recuperable: tras agotar intentos, el `@OnWorkerEvent('failed')` cerraba el documento con `REJECTED (PROCESSING_FAILED)` — un rechazo accidental con motivo genérico que no comunicaba al usuario la causa real.
+
+### Alternativas consideradas
+
+| Alt                              | Descripción                                                                                                    | Costo estimado                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **A — Rechazar automáticamente** | `Document = REJECTED`, `rejectionReason = 'CFDI_DUPLICATE'`, `Job = FAILED` vía `UnrecoverableError` inmediato | ~2 horas (1 `case` en el clasificador)                                      |
+| B — Aceptar y marcar duplicado   | Persistir con flag `isDuplicate`; ambos documentos visibles para revisión humana                               | 3-5 días + migración de schema + filtros en todos los queries contables     |
+| C — Escalar a revisión manual    | Sin estado terminal automático; espera revisión humana                                                         | 1-2 semanas (nuevo estado, sistema de notificaciones, pantalla de revisión) |
+
+### Decisión
+
+**Se adopta la Alternativa A.** Cuando el worker detecte un CFDI cuyo `folioFiscal` ya existe para la misma empresa en otro documento, rechazará inmediatamente la importación:
+
+```
+Document.status          = REJECTED
+Document.rejectionReason = 'CFDI_DUPLICATE'
+Job.status               = FAILED
+Job.error                = mensaje sanitizado (sin datos fiscales en texto plano)
+```
+
+El rechazo se ejecuta mediante `UnrecoverableError` — sin reintentos. La Transacción C de AD-4.2 aplica con `rejectionReason = 'CFDI_DUPLICATE'`.
+
+### Contratos vinculantes
+
+1. El campo `rejectionReason = 'CFDI_DUPLICATE'` ya está definido en AD-4.3 — no requiere nuevo enum ni migración.
+2. No se introduce el campo `isDuplicate` en ningún modelo. No hay migración de base de datos.
+3. No se crea pantalla de revisión manual ni sistema de notificaciones para este caso.
+4. El rechazo es inmediato (`UnrecoverableError`): el job no consume reintentos ni backoff.
+5. Un CFDI rechazado por `CFDI_DUPLICATE` no puede reprocesarse automáticamente. Si el usuario necesita reemplazar el CFDI original, lo hará mediante una operación explícita futura (fuera del alcance del MVP).
+6. El clasificador (AD-10.2) cierra el Caso F: folio de otro documento → `REJECTED (CFDI_DUPLICATE)` + `FAILED`. Esta es ahora la única conducta autorizada para ese caso.
+7. `brain/QUESTIONS.md` Q-001 queda **RESUELTA**. `brain/RISKS.md` R-005 queda **MITIGADO**.
+
+### Justificación
+
+1. **El UUID del SAT es irrepetible por construcción legal.** El UUID del Timbre Fiscal Digital es asignado y sellado criptográficamente por el PAC/SAT; es globalmente único por decreto. Dos documentos en la misma empresa con el mismo UUID solo pueden ser la misma factura cargada dos veces — no son CFDIs distintos.
+2. **El rechazo ya ocurría de todas formas, con el mensaje equivocado.** El comportamiento provisional producía `REJECTED (PROCESSING_FAILED)` tras agotar los 3 intentos. D-013 no cambia el resultado final — cambia el motivo a uno correcto y semánticamente honesto con el usuario.
+3. **La Alternativa B introduce riesgo contable sistémico permanente.** Cualquier query de contabilidad futura que omita el filtro `isDuplicate = false` produciría datos incorrectos en silencio. Ese riesgo crece con cada EWO de contabilidad que se añada.
+4. **La Alternativa C requiere infraestructura inexistente** (nuevo estado, notificaciones, pantalla de revisión) con un costo desproporcionado al valor que añade en el MVP.
+5. **El costo de D-013 es mínimo.** Un `case` en el switch del clasificador (Case F → `UnrecoverableError`). Toda la infraestructura restante (Transacción C, `markAsRejected`, `CFDI_DUPLICATE` enum) ya existe desde Sprint 2.
+
+### Impacto
+
+- **Base de datos:** ninguno. Sin migración. Sin campo nuevo. La restricción `@@unique([companyId, folioFiscal])` permanece intacta — es el mecanismo de detección.
+- **Backend:** 1 `case` en el clasificador de AD-10.2 (Caso F). El resto del flujo de rechazo ya está implementado.
+- **API:** `API-0027`, `API-0028` y `API-0055` no cambian. El usuario recibe el estado `REJECTED` con `rejectionReason = 'CFDI_DUPLICATE'` en la consulta normal de estado.
+- **Frontend:** no requiere cambio de lógica — ya muestra `rejectionReason` en la UI. Podría añadir un mensaje específico para `CFDI_DUPLICATE` (mejora cosmética, no bloqueante).
+- **Documentación:** `docs/engineering/EWO-005_BLOCK_E_ARCHITECTURE_ADDENDUM.md` AD-3 y AD-10.2 Caso F quedan resueltos. `brain/QUESTIONS.md` Q-001 y `brain/RISKS.md` R-005 quedan cerrados.
+
+### Riesgos residuales
+
+- **CFDI original corrupto sin vía de reemplazo.** Si el primer documento quedó en un estado incorrecto por un bug previo, el usuario no tiene mecanismo de reprocesamiento automático. Mitigación: el flujo de reemplazo puede implementarse como operación explícita en una EWO posterior.
+- **Error del PAC que emita el mismo UUID para dos comprobantes distintos.** Extremadamente improbable por diseño del SAT. Si ocurre, se resuelve mediante operación manual de soporte.
+
+### Validación requerida
+
+1. El clasificador implementa Caso F → `UnrecoverableError` con `rejectionReason = 'CFDI_DUPLICATE'`.
+2. El job no consume reintentos ante `UnrecoverableError`.
+3. `Document` queda `REJECTED` con `rejectionReason = 'CFDI_DUPLICATE'`; `Job` queda `FAILED`.
+4. No se crea ningún segundo `Cfdi` para el mismo `folioFiscal` + `companyId`.
+5. La restricción `@@unique([companyId, folioFiscal])` sigue presente en el schema sin modificación.
+
+### Estado
+
+- **Responsable:** Alejandro Reyes Bocanegra (Product Owner y Arquitecto de Producto de ContaIA).
+- **Estatus:** **APROBADA.** Pendiente de implementación en Sprint 5 (Caso F del clasificador AD-10.2).
+
+### Historial
+
+- **2026-08-05** — se registra `D-013`. Q-001 resuelta. R-005 mitigado. Decisión aprobada por el responsable de producto. Implementación autorizada en el clasificador de Sprint 5.
+
+---
+
+## D-014 — Contrato de autorización del Catálogo de Cuentas (M5): claves `account.*` y rol Administrador
+
+- **Fecha:** 2026-08-13
+- **Origen:** brief de decisión `CONTAIA-M5-CANONICAL-DECISIONS-DRAFT` (Decisión 1 de 2, "M5 Authorization Contract"), preparado para desbloquear la redacción de `EWO-006`.
+
+### Contexto
+
+`EWO-006` (Motor Contable Núcleo, M5 Catálogo de cuentas) no puede redactarse con un contrato de autorización ambiguo. Antes de esta decisión, ninguna tabla `BR-PERM` cubría el recurso Cuenta contable — el precedente más cercano (`BR-PERM-004`) resolvió esta misma clase de problema para Documento/CFDI, pero explícitamente solo para esos dos recursos.
+
+### Problema — contradicción `docs/04` vs. `docs/08` vs. `docs/11`
+
+Tres fuentes documentales dan tres respuestas distintas sobre si el rol **Administrador** puede escribir (crear/editar/desactivar) en el Catálogo de Cuentas:
+
+| Fuente                                                                     | Afirmación sobre Administrador y Catálogo de Cuentas                                          |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `docs/08_API_DESIGN.md` (`API-0029`/`API-0031`/`API-0032`, líneas 199-202) | Autorizado explícitamente: **"Rol Contador o Administrador"**, en las tres rutas de escritura |
+| `docs/31_MASTER_SCREEN_MAP.md` (`PAGE-0010`/`PAGE-0011`, líneas 110-111)   | Excluido — solo "Contador" aparece en la lista de roles                                       |
+| `docs/11_SECURITY_ARCHITECTURE.md` §9 (matriz de permisos)                 | Explícitamente **`L`** (solo lectura) para Administrador en la fila "Catálogo de Cuentas"     |
+| `docs/04_BUSINESS_RULES.md` `BR-CAT-001`/`BR-CAT-002` (§4.9)               | **Actor** declarado únicamente "Contador" — no menciona a Administrador ni lo excluye         |
+
+`docs/11` §9 se declara a sí misma **"intencionalmente gruesa"** y cede autoridad final a una tabla `BR-PERM` específica "ante cualquier diferencia de granularidad" — esa tabla no existía para Cuenta hasta esta decisión. `docs/31` se declara **"Draft v0.1 — Propuesta para aprobación"** y cede explícitamente: _"`08_API_DESIGN.md` conserva la autoridad sobre contratos API."_
+
+**Precedente directo, ya resuelto en el mismo sentido:** `BR-PERM-004` (creada por `D-011`) enfrentó el mismo patrón de contradicción para CFDI — `docs/11` §9 dice `L` (solo lectura) para Administrador en CFDI, pero `BR-PERM-004` ya concedió `cfdi.generate`/`cfdi.cancel` a Administrador, contradiciendo esa fila sin que nadie la corrigiera. Esta decisión no inaugura una interpretación nueva: continúa la que `D-011` ya estableció.
+
+### Decisión adoptada
+
+**Se aprueba la Opción B: paridad total de Administrador con Contador** sobre las cuatro claves de acción del Catálogo de Cuentas.
+
+### Permission keys
+
+Cuatro claves, granularidad por acción — sin `account.write` genérico:
+
+```
+account.read
+account.create
+account.update
+account.deactivate
+```
+
+### Matriz por rol
+
+| Rol           | `account.read`                    | `account.create` | `account.update` | `account.deactivate` |
+| ------------- | --------------------------------- | ---------------- | ---------------- | -------------------- |
+| Administrador | Sí                                | Sí               | Sí               | Sí                   |
+| Contador      | Sí                                | Sí               | Sí               | Sí                   |
+| Auxiliar      | Sí                                | No               | No               | No                   |
+| Supervisor    | Sí                                | No               | No               | No                   |
+| Auditor       | Sí                                | No               | No               | No                   |
+| Estudiante    | No (sandbox, sin permisos reales) | No               | No               | No                   |
+
+### Fundamento
+
+1. **Precedente `BR-PERM-004`.** Para un conflicto estructuralmente idéntico (docs/08 vs. matriz gruesa de docs/11), el proyecto ya resolvió a favor de incluir a Administrador en las acciones de escritura de un recurso comparable (CFDI).
+2. **Patrón ya implementado, sin excepción por módulo.** `packages/database/prisma/permissions-catalog.ts` define `ADMINISTRADOR: PERMISSION_CATALOG.map((p) => p.key)` — Administrador hereda automáticamente todo permiso sembrado, en los 6 módulos ya existentes, sin ninguna excepción de módulo hoy. Adoptar la Opción A (solo lectura) habría introducido la primera excepción de ese patrón; la Opción B no requiere ninguna.
+3. **Lenguaje del objetivo de M5.** `docs/01_PRD.md` (M5, línea 189) describe el objetivo como _"configurar la estructura contable base de cada empresa"_ — el mismo verbo, "configurar", que `docs/04` §5.1 y `docs/11` §9 usan sin restricción para las capacidades de Administrador sobre Empresa/Usuarios/Configuración. El Catálogo de Cuentas es la estructura base de la empresa, no la operación contable diaria (Pólizas), que sigue siendo dominio exclusivo de Contador en todas las fuentes, sin excepción.
+4. **`BR-PERM-001` (denegar por defecto) se satisface por alcance, no se viola.** La regla exige el mínimo acceso necesario para la función del rol; la función documentada de Administrador (configurar su empresa) incluye razonablemente su estructura contable base. El dominio operativo exclusivo de Contador (Pólizas) permanece intacto.
+
+### Alcance
+
+Esta decisión y la tabla `BR-PERM-005` que crea son la **autoridad por acción exclusivamente para el recurso Cuenta contable (Catálogo de Cuentas, M5)**. No se generaliza automáticamente a ningún otro módulo — en particular, no resuelve ni prejuzga la fila "Pólizas" (M6), "Estados Financieros" (M7/M8) ni ningún otro recurso de `docs/11` §9. Cada uno, si presenta una contradicción equivalente, requiere su propia tabla `BR-PERM` y su propia decisión.
+
+### Impacto
+
+- **Base de datos:** ninguno todavía. Cuatro filas nuevas en `Permission` y filas nuevas en `RolePermission` quedan **pendientes de implementación** — requieren seed/migración con Work Order aprobada (`.claude/rules/20-fiscal-data-safety.md` regla 2). Esta decisión no las ejecuta.
+- **Backend:** ninguno todavía. `PermissionGuard` no requiere cambio de lógica (autorización 100% dirigida por datos); el futuro `AccountsController` (`EWO-006`) aplicará `@Permissions('account.create')` etc. por endpoint.
+- **API:** finaliza la columna de autorización de `API-0029`–`API-0032` (`docs/08`), hoy ambigua. Ninguna de las cuatro rutas está implementada — cero riesgo de romper un endpoint existente.
+- **Frontend:** `docs/31` `PAGE-0010`/`PAGE-0011` deben corregirse para no ocultarle a Administrador acciones que el backend autorizará (ver "Documentación a reconciliar").
+- **Documental:** ver "Documentación a reconciliar".
+
+### Compatibilidad con `D-010`/`D-011`
+
+- **`D-010`** ("Platform Admin no hereda autorización company-scoped") no se ve afectado: `D-010` gobierna al Administrador de **plataforma** (sin `Membership` en la empresa); esta decisión gobierna al Administrador **de Empresa** (con `Membership` activa y rol `ADMINISTRADOR` en esa empresa). Son dos sujetos distintos — `D-014` no crea ninguna ruta por la que un Administrador de plataforma sin `Membership` gane acceso a `account.*` de una empresa ajena; `CompanyGuard` sigue denegando antes de que `PermissionGuard` se evalúe, exactamente como documenta `permission.guard.ts:14-19`.
+- **`D-011`** (precedente de `BR-PERM-004`) es compatible y extendido, no contradicho: mismo mecanismo (tabla `BR-PERM` canónica por acción + prueba de sincronización automatizada), mismo criterio de resolución (Administrador puede recibir escritura pese a una matriz gruesa contraria), aplicado ahora a un segundo recurso.
+
+### Riesgos
+
+| Riesgo                                                                                                                           | Mitigación                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Corregir `docs/11` §9 solo para Catálogo de Cuentas deja la fila "CFDI" todavía desincronizada desde `D-011` (nunca se corrigió) | Fuera del alcance de `D-014`; se deja registrado como deuda documental preexistente, no se absorbe aquí |
+| La distinción "configuración vs. operación" que justifica la Opción B podría leerse como _ad hoc_ si no queda documentada        | Registrada explícitamente en "Fundamento" de esta decisión, no solo como conclusión                     |
+| Precedente de que Administrador siempre recibe paridad por defecto en futuros módulos, erosionando `BR-PERM-001`                 | "Alcance" limita expresamente esta decisión al Catálogo de Cuentas; no se declara una regla general     |
+
+### Rollback
+
+No aplica todavía en sentido operativo: esta decisión no modifica `permissions-catalog.ts`, `seed`, `schema.prisma` ni ningún endpoint — no hay superficie de código que revertir. Si se implementa `BR-PERM-005` y se necesita revertir después, el rollback es aditivo-inverso: eliminar las 4 filas `Permission`/`RolePermission` de `account.*` vía migración de reversión, sin afectar ningún otro módulo (aislamiento ya verificado en "Compatibilidad").
+
+### Criterios de aceptación
+
+- El catálogo de permisos, una vez implementado, contiene exactamente las 4 claves `account.*` de esta decisión, ninguna más.
+- `ADMINISTRADOR` y `CONTADOR` reciben las 4; `AUXILIAR`/`SUPERVISOR`/`AUDITOR` reciben solo `account.read`; `ESTUDIANTE` ninguna.
+- Existe una prueba de sincronización entre `BR-PERM-005` y el catálogo, análoga a `packages/database/src/permissions-catalog.test.ts` (la que ya sincroniza `BR-PERM-004`).
+- `docs/08` (`API-0029`–`API-0032`), `docs/11` §9 (fila Catálogo de Cuentas) y `docs/31` (`PAGE-0010`/`PAGE-0011`) quedan textualmente consistentes con la matriz de esta decisión.
+
+### Documentación a reconciliar
+
+- `docs/04_BUSINESS_RULES.md` — nueva regla `BR-PERM-005` (Matriz canónica de Cuenta contable), siguiendo el patrón exacto de `BR-PERM-004`; `BR-CAT-001` actualizada para incluir Administrador en "Actor".
+- `docs/11_SECURITY_ARCHITECTURE.md` §9 — fila "Catálogo de Cuentas", columna Administrador: `L` → `L, C, M, E`.
+- `docs/31_MASTER_SCREEN_MAP.md` — `PAGE-0010`/`PAGE-0011`: agregar Administrador a la lista de roles.
+- `brain/DECISION_INDEX.md` — nueva fila `D-014`.
+
+Las cuatro reconciliaciones anteriores se ejecutan en la misma sesión que esta decisión (ver reporte de la misión).
+
+### Implementación posterior requerida (fuera de alcance de esta decisión)
+
+1. Cuatro filas nuevas en `packages/database/prisma/permissions-catalog.ts` (`PERMISSION_CATALOG`) y actualización de `ROLE_PERMISSIONS` (`CONTADOR` recibe las 4 explícitamente; `AUXILIAR`/`SUPERVISOR`/`AUDITOR` reciben `account.read`; `ADMINISTRADOR` las hereda automáticamente vía el `.map()` ya existente).
+2. Seed/migración de datos correspondiente, con Work Order aprobada.
+3. `@Permissions('account.*')` en los endpoints de `AccountsController` cuando `EWO-006` los implemente.
+4. Extensión de `permissions-catalog.test.ts` (o prueba análoga) para sincronizar `BR-PERM-005` con el catálogo.
+
+### Estado
+
+- **Responsable:** Alejandro Reyes Bocanegra (Product Owner y Arquitecto de Producto de ContaIA).
+- **Estatus:** **APROBADA · PENDIENTE DE IMPLEMENTACIÓN.** No se marca `IMPLEMENTADA` ni `PASSED` — no existe todavía ninguna clave `account.*` en `permissions-catalog.ts`, seed, ni ningún endpoint. La implementación (ver sección anterior) es una tarjeta futura de `EWO-006`.
+
+### Historial
+
+- **2026-08-13** — se registra `D-014`. Decisión 1 de `CONTAIA-M5-CANONICAL-DECISIONS-DRAFT` aprobada por el responsable de producto (Opción B). `EWO-006` queda parcialmente desbloqueado para redacción: el contrato de autorización de M5 ya no es ambiguo, aunque su implementación sigue pendiente.

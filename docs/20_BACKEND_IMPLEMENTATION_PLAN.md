@@ -293,6 +293,8 @@ sequenceDiagram
 
 ### 18.3 Flujo de importación XML
 
+> ⚠ **Actualizado el 2026-07-25.** La rama de Folio Fiscal duplicado ya **no** produce `409 DUPLICATE`: la extracción es asíncrona (el worker no atiende peticiones HTTP) y la política ante duplicado es la business rule **abierta Q-001** (`brain/QUESTIONS.md`). Mientras siga abierta, el worker conserva evidencia, registra incidente, deja el `Document` en `PROCESSING` y el `Job` en `FAILED`, y **no** marca `REJECTED`, **no** marca `PROCESSING_FAILED` y **no** lanza `UnrecoverableError`. La arquitectura de persistencia del agregado se rige por **D-007** (`brain/DECISIONS.md`, estado `PROPUESTA — PENDIENTE DE RATIFICACIÓN`); el detalle normativo vive en `docs/engineering/EWO-005_BLOCK_E_ARCHITECTURE_ADDENDUM.md`.
+
 ```mermaid
 flowchart TD
     A[POST /companies/id/documents] --> B[URL prefirmada + documentId PENDING_UPLOAD]
@@ -303,7 +305,7 @@ flowchart TD
     F -- No --> G[REJECTED con motivo]
     F -- Si --> H[CfdiService extrae datos BR-CFDI-002]
     H --> I{Folio Fiscal duplicado?}
-    I -- Si --> J[409 DUPLICATE]
+    I -- Si --> J[PENDIENTE Q-001: incidente + evidencia, Document sigue PROCESSING, Job FAILED - sin 409, sin REJECTED]
     I -- No --> K[PROCESSED]
 ```
 

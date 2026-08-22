@@ -28,6 +28,7 @@ interface NavItem {
 function buildNav(companyId: string): NavItem[] {
   return [
     { label: 'Inicio', href: `/${companyId}/inicio` },
+    { label: 'Documentos', href: `/${companyId}/documentos`, permission: 'document.read' },
     { label: 'Empresas', href: '/empresas', permission: 'company.read' },
   ];
 }
@@ -62,7 +63,7 @@ export function AppShell({
   );
 
   function handleSwitchCompany() {
-    router.push(`/seleccionar-empresa?next=/${companyId}/inicio`);
+    router.push('/seleccionar-empresa');
   }
 
   function handleLogout() {

@@ -208,7 +208,12 @@ export function LoginForm(): React.JSX.Element {
   return (
     <form onSubmit={onSubmitCredentials} className="gap-md flex flex-col" noValidate>
       <FormField label="Correo electrónico" error={credentialsForm.formState.errors.email?.message}>
-        <Input type="email" autoComplete="email" {...credentialsForm.register('email')} />
+        <Input
+          type="email"
+          autoComplete="email"
+          aria-invalid={!!credentialsForm.formState.errors.email}
+          {...credentialsForm.register('email')}
+        />
       </FormField>
       <FormField label="Contraseña" error={credentialsForm.formState.errors.password?.message}>
         <Input

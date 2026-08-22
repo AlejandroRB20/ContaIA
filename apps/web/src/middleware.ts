@@ -6,8 +6,20 @@ const ACCESS_TOKEN_COOKIE = 'contaia_access_token';
  * Rutas publicas — el resto exige sesion (docs/19_FRONTEND_IMPLEMENTATION_PLAN.md
  * seccion 11). La pagina tecnica de estado de EWO-001 (`/`) tambien es
  * publica: no expone datos de negocio.
+ *
+ * `/demo` es el prototipo funcional visual (EWO-005, tarea de diseño UX/UI):
+ * datos ficticios, sesion simulada en memoria, sin backend real detras. Se
+ * declara publica unicamente para que el prototipo sea navegable sin la
+ * cookie de sesion real — no cambia ninguna regla de autenticacion ni
+ * autorizacion de la aplicacion productiva.
  */
-const PUBLIC_PATH_PREFIXES = ['/acceso', '/no-autorizado', '/prohibido', '/sesion-expirada'];
+const PUBLIC_PATH_PREFIXES = [
+  '/acceso',
+  '/no-autorizado',
+  '/prohibido',
+  '/sesion-expirada',
+  '/demo',
+];
 
 function isPublicPath(pathname: string): boolean {
   if (pathname === '/') {

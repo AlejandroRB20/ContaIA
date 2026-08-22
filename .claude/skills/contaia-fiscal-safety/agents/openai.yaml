@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Seguridad fiscal ContaIA'
+  short_description: 'Protege reglas fiscales mexicanas'
+  default_prompt: 'Usa $contaia-fiscal-safety para evaluar esta regla fiscal de ContaIA.'

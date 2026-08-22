@@ -164,7 +164,7 @@ Métricas (sección 47) se definen como marco general reutilizable, no repetidas
 
 - **Objetivo:** incorporar un CFDI al repositorio. **Actor:** Auxiliar, Contador. **Empresa activa:** Sí. **Permisos:** captura (BR-DOC-001).
 - **Flujo principal (workflow 6-7, `docs/06_SYSTEM_WORKFLOWS.md`):** 1) Usuario selecciona o arrastra el archivo (PAGE-0022). 2) Frontend valida tipo/tamaño básico antes de iniciar la carga (`docs/12_FRONTEND_ARCHITECTURE.md` sección 9). 3) Sistema emite URL prefirmada; carga directa al almacenamiento. 4) Job de análisis valida estructura (BR-XML-001) y extrae datos (BR-CFDI-002). 5) Resultado: `PROCESSED` (con o sin observaciones) o `REJECTED`.
-- **Errores por:** formato no soportado → rechazo inmediato antes de subir; tamaño excedido → rechazo inmediato con el límite indicado (`docs/11_SECURITY_ARCHITECTURE.md` sección 16, valor pendiente de validación); duplicidad (Folio Fiscal ya existente en la Empresa) → `409` con referencia al Documento existente (`docs/08_API_DESIGN.md` sección 13); contenido malicioso detectado → rechazo, sin exponer detalle técnico; XML mal formado → `REJECTED` con motivo; RFC con formato incorrecto → observación, no rechazo automático (puede ser un dato real inusual, se marca para revisión, BR-XML-002); archivo cifrado → tratado como no procesable, `REJECTED` con motivo; servicio de IA/extracción no disponible → Job pasa a `FAILED`, reintento disponible (UXF-0044).
+- **Errores por:** formato no soportado → rechazo inmediato antes de subir; tamaño excedido → rechazo inmediato con el límite indicado (`docs/11_SECURITY_ARCHITECTURE.md` sección 16, valor pendiente de validación); duplicidad (Folio Fiscal ya existente en la Empresa) → ⚠ **SUSTITUIDO (2026-07-25):** la detección ocurre durante la extracción **asíncrona**, de modo que el usuario **no** recibe un `409`; el Documento permanece **en procesamiento** y el caso queda **pendiente de resolución** conforme a la business rule abierta **Q-001** (`brain/QUESTIONS.md`) — no se rechaza automáticamente ni se cierra como duplicado. La experiencia definitiva de esta situación (qué ve el usuario, si se le notifica y con qué texto) **está pendiente de definir** junto con Q-001; ver `docs/08_API_DESIGN.md` sección 13; contenido malicioso detectado → rechazo, sin exponer detalle técnico; XML mal formado → `REJECTED` con motivo; RFC con formato incorrecto → observación, no rechazo automático (puede ser un dato real inusual, se marca para revisión, BR-XML-002); archivo cifrado → tratado como no procesable, `REJECTED` con motivo; servicio de IA/extracción no disponible → Job pasa a `FAILED`, reintento disponible (UXF-0044).
 - **Resultado:** CFDI disponible en PAGE-0020, o Documento marcado con su motivo de rechazo. **Auditoría:** carga, validación, extracción (BR-DOC-002, BR-XML-001, BR-CFDI-002).
 - **Fase:** MVP.
 
@@ -186,7 +186,7 @@ Métricas (sección 47) se definen como marco general reutilizable, no repetidas
 
 ### UXF-0011 — Revisión de CFDI
 
-- **Objetivo:** que el Usuario entienda exactamente qué se extrajo y qué no se validó. **Actor:** Auxiliar, Contador, Auditor (lectura).
+- **Objetivo:** que el Usuario entienda exactamente qué se extrajo y qué no se validó. **Actor:** Administrador, Contador, Auxiliar, Supervisor, Auditor (lectura de datos CFDI vía `cfdi.read`, API-0027 — D-011, `brain/DECISIONS.md`). Supervisor y Auditor solo tienen lectura: no pueden vincular a Póliza ni ejecutar ninguna acción de escritura. **Descarga del archivo original:** clave independiente `document.download`, aprobada el 2026-08-05 para Administrador, Contador, Auxiliar, Supervisor y Auditor (D-011, `EWO-SEC-NAV-001` T03; matriz canónica en `docs/04_BUSINESS_RULES.md` BR-PERM-004). `document.read` (metadatos) y `cfdi.read` (datos fiscales) **no** autorizan obtener el binario: la acción "descargar" de esta pantalla se habilita solo con `document.download` y se sirve por `API-0026` (URL firmada y temporal).
 - **Flujo principal:** 1) Entrada desde PAGE-0019 (listado) o navegación contextual (desde una Póliza vinculada). 2) PAGE-0020 muestra resumen (emisor, receptor, total), datos fiscales completos, conceptos, impuestos, relaciones (CFDI relacionados si el propio XML los declara), evidencia (Documento origen), observaciones (campos ambiguos, BR-XML-002), y acciones permitidas según Rol (vincular a Póliza, descargar).
 - **Distinción explícita en la interfaz (workflow 7, `docs/06_SYSTEM_WORKFLOWS.md`; `docs/11_SECURITY_ARCHITECTURE.md` sección 17):** **lectura estructural** (siempre realizada) se presenta como "datos extraídos del archivo"; **validación criptográfica** y **validación fiscal** (no realizadas en el MVP) nunca aparecen como si hubieran ocurrido — ningún texto afirma "válido ante el SAT"; **validación de negocio** (deduplicación, coherencia con la Empresa) se presenta como "verificaciones internas de ContaIA", distinguible de las anteriores.
 - **Resultado:** Usuario informado con precisión de qué nivel de confianza tiene cada dato mostrado.
@@ -194,11 +194,20 @@ Métricas (sección 47) se definen como marco general reutilizable, no repetidas
 
 ### UXF-0012 — Detección de duplicados
 
-- **Objetivo:** evitar registrar dos veces el mismo CFDI. **Actor:** Auxiliar, Contador.
-- **Flujo principal:** 1) Durante UXF-0008, el sistema detecta Folio Fiscal ya existente en la Empresa (`docs/08_API_DESIGN.md` sección 13). 2) Se muestra una comparación breve (fecha de carga original, quién lo cargó) en vez de solo un error genérico. 3) Usuario decide: **descartar** el nuevo intento, o **conservar como evidencia** si el archivo es legítimamente distinto (por ejemplo, una copia de respaldo) — en ese caso se almacena como Documento adicional sin generar un segundo CFDI operativo, o se **escala** marcándolo para revisión de un Contador/Supervisor si hay duda real de fraude o error del emisor.
-- **Errores y recuperación:** ninguno adicional — el propio flujo es la recuperación del conflicto `409`.
-- **Resultado:** ningún duplicado operativo sin que el Usuario haya decidido conscientemente. **Auditoría:** intento de duplicado y decisión tomada.
-- **Fase:** MVP (detección básica); fase intermedia (comparación enriquecida y escalamiento formal).
+> ⚠ **UX PENDIENTE DE Q-001 (actualizado 2026-07-25).** La detección de un Folio Fiscal ya existente en la Empresa ocurre durante la extracción **asíncrona** del worker, **no** en la respuesta HTTP de carga: el usuario no recibe un `409`, y **no existe todavía una resolución fiscal definitiva**. Qué debe ocurrir con un mismo `folioFiscal` de **otro** `documentId` en la misma Empresa es la business rule **abierta Q-001** (`brain/QUESTIONS.md`). Hasta que el responsable de producto la resuelva, la experiencia definitiva de esta pantalla —qué ve el usuario, si se le notifica, qué acciones se le ofrecen— **queda pendiente de definir**. No debe implementarse ninguna decisión de negocio (descartar, conservar, escalar) como comportamiento vigente.
+
+- **Objetivo:** evitar registrar dos veces el mismo CFDI. **Actor:** Administrador, Auxiliar, Contador.
+- **Comportamiento provisional vigente (mientras Q-001 siga abierta):** el worker detecta la colisión por evidencia positiva, **conserva la evidencia**, **registra un incidente** y una **métrica** dedicada, deja el `Document` en `PROCESSING` y el `Job` en `FAILED` (diseño provisional del addendum §10.2.3). **No** responde `409`, **no** marca `REJECTED`, **no** marca `PROCESSING_FAILED`, **no** emite un `CFDI_DUPLICATE` terminal y **no** lanza `UnrecoverableError`. El caso queda **pendiente de resolución conforme a Q-001**.
+- **Resultado:** ningún duplicado se cierra automáticamente; la decisión fiscal está **detenida** a la espera de Q-001. **Auditoría:** intento de duplicado registrado como incidente.
+- **Fase:** MVP para la **detección** y la conservación de evidencia; la **experiencia de resolución** depende de Q-001 y no forma parte del alcance actual.
+
+<details>
+<summary>HISTÓRICO — SUSTITUIDO — NO IMPLEMENTAR (diseño previo basado en <code>409</code> síncrono)</summary>
+
+- **Flujo previo (derogado):** 1) Durante UXF-0008, el sistema detectaba Folio Fiscal ya existente y respondía `409`. 2) Se mostraba una comparación breve (fecha de carga original, quién lo cargó). 3) El Usuario decidía: **descartar** el nuevo intento, o **conservar como evidencia**, o **escalar** a revisión.
+- Este flujo asumía detección **síncrona** con respuesta HTTP `409` y una decisión de negocio ya aprobada. Ambas premisas dejaron de ser válidas: la extracción es asíncrona (D-007) y la política de duplicado no está aprobada (Q-001).
+
+</details>
 
 ### UXF-0013 — Clasificación documental
 
@@ -484,7 +493,7 @@ flowchart TD
     E -- No --> F[REJECTED con motivo]
     E -- Si --> G[Extraer datos BR-CFDI-002]
     G --> H{Folio Fiscal duplicado?}
-    H -- Si --> I[Conflicto 409 - UXF-0012]
+    H -- Si --> I[PENDIENTE Q-001: incidente + evidencia, Document sigue PROCESSING, Job FAILED - sin 409, sin REJECTED - UXF-0012]
     H -- No --> J[PROCESSED con o sin observaciones]
 ```
 
@@ -590,77 +599,77 @@ sequenceDiagram
 
 ## 50. Catálogo de flujos
 
-| ID       | Nombre                          | Actor                            | Módulo         | Empresa requerida | Riesgo        | Aprobación  | Workflow | Fase           |
-| -------- | ------------------------------- | -------------------------------- | -------------- | ----------------- | ------------- | ----------- | -------- | -------------- |
-| UXF-0001 | Registro                        | Usuario nuevo                    | Identity       | No                | Bajo          | No          | 3        | MVP            |
-| UXF-0002 | Inicio de sesión                | Usuario                          | Identity       | No                | Medio         | No          | 3        | MVP            |
-| UXF-0003 | Recuperación de acceso          | Usuario                          | Identity       | No                | Medio         | No          | 3        | MVP            |
-| UXF-0004 | Invitación a Empresa            | Administrador                    | Organizations  | Sí                | Bajo          | No          | 5        | MVP            |
-| UXF-0005 | Creación de Empresa             | Usuario                          | Organizations  | No                | Bajo          | No          | 4        | MVP            |
-| UXF-0006 | Cambio de Empresa               | Usuario                          | Organizations  | Sí                | Alto si falla | No          | 4        | MVP            |
-| UXF-0007 | Onboarding                      | Administrador                    | Organizations  | Sí                | Bajo          | No          | 4, 5     | MVP            |
-| UXF-0008 | Carga de XML                    | Auxiliar, Contador               | Fiscal         | Sí                | Medio         | No          | 6, 7     | MVP            |
-| UXF-0009 | Carga múltiple                  | Auxiliar, Contador               | Fiscal         | Sí                | Medio         | No          | 6        | MVP            |
-| UXF-0010 | Procesamiento documental        | Auxiliar, Contador               | Documents      | Sí                | Bajo          | No          | 6, 7     | MVP            |
-| UXF-0011 | Revisión de CFDI                | Auxiliar, Contador, Auditor      | Fiscal         | Sí                | Medio         | No          | 7        | MVP            |
-| UXF-0012 | Detección de duplicados         | Auxiliar, Contador               | Fiscal         | Sí                | Medio         | No          | 7        | MVP            |
-| UXF-0013 | Clasificación documental        | Auxiliar, Contador               | Documents, AI  | Sí                | Bajo          | No          | 6        | MVP            |
-| UXF-0014 | Catálogo de cuentas             | Contador                         | Accounting     | Sí                | Medio         | No          | —        | MVP            |
-| UXF-0015 | Creación de Póliza manual       | Auxiliar, Contador               | Accounting     | Sí                | Alto          | Sí          | 8        | MVP            |
-| UXF-0016 | Sugerencia de Póliza por IA     | Contador, Auxiliar               | AI, Accounting | Sí                | Alto          | Sí          | 8, 9     | MVP            |
-| UXF-0017 | Revisión y aprobación de Póliza | Contador, Supervisor             | Accounting     | Sí                | Alto          | Sí          | 8        | MVP            |
-| UXF-0018 | Corrección solicitada           | Contador, Supervisor             | Accounting, AI | Sí                | Medio         | Sí          | 8, 9     | Propuesta      |
-| UXF-0019 | Asistente fiscal                | Contador                         | AI             | Sí                | Alto          | No          | 9        | MVP            |
-| UXF-0020 | Asistente contable              | Contador, Auxiliar               | AI             | Sí                | Medio         | No          | 9        | MVP            |
-| UXF-0021 | Conversación IA contextual      | Todos                            | AI             | Sí                | Medio         | No          | 9        | MVP            |
-| UXF-0022 | Fuentes y fundamentos           | Todos                            | AI             | Sí                | Bajo          | No          | 9        | MVP            |
-| UXF-0023 | Retroalimentación de IA         | Todos                            | AI             | Sí                | Bajo          | No          | 9        | MVP            |
-| UXF-0024 | Tareas y aprobaciones           | Contador, Supervisor             | Notifications  | Sí                | Alto          | Sí          | 9        | MVP            |
-| UXF-0025 | Centro de trabajo               | Contador, Supervisor             | Notifications  | Sí                | Medio         | No          | 9, 12    | MVP            |
-| UXF-0026 | Notificaciones                  | Todos                            | Notifications  | Sí                | Bajo          | No          | 12       | MVP            |
-| UXF-0027 | Búsqueda global                 | Todos                            | (transversal)  | Sí                | Medio         | No          | —        | MVP            |
-| UXF-0028 | Filtros y vistas guardadas      | Todos                            | (transversal)  | Sí                | Bajo          | No          | —        | MVP/intermedia |
-| UXF-0029 | Generación de reporte           | Contador, Administrador          | Accounting     | Sí                | Bajo          | No          | 10       | MVP            |
-| UXF-0030 | Exportación                     | Contador, Administrador, Auditor | (transversal)  | Sí                | Medio         | Parcial     | —        | MVP            |
-| UXF-0031 | Conciliación                    | Contador                         | Accounting     | Sí                | —             | Sí (futuro) | —        | Fuera de MVP   |
-| UXF-0032 | Cierre de periodo               | Administrador                    | Organizations  | Sí                | Alto          | Sí          | 14       | MVP            |
-| UXF-0033 | Administración de usuarios      | Administrador                    | Organizations  | Sí                | Alto          | No          | 5, 15    | MVP            |
-| UXF-0034 | Cambio de Rol                   | Administrador                    | Organizations  | Sí                | Alto          | No          | 15       | MVP            |
-| UXF-0035 | Acceso denegado                 | Todos                            | (transversal)  | Variable          | Bajo          | No          | —        | MVP            |
-| UXF-0036 | Sesión expirada                 | Todos                            | Identity       | Variable          | Medio         | No          | 3        | MVP            |
-| UXF-0037 | Guardado de borradores          | Auxiliar, Contador               | Accounting     | Sí                | Bajo          | No          | 8        | MVP            |
-| UXF-0038 | Concurrencia                    | Todos                            | (transversal)  | Sí                | Alto si falla | No          | 8, 9     | MVP            |
-| UXF-0039 | Errores de red                  | Todos                            | (transversal)  | Variable          | Medio         | No          | 13       | MVP            |
-| UXF-0040 | Procesamiento fallido           | Quien inició                     | (transversal)  | Sí                | Medio         | No          | 13       | MVP            |
-| UXF-0041 | Flujo móvil                     | Todos                            | (transversal)  | Sí                | Medio         | No          | —        | MVP            |
+| ID       | Nombre                          | Actor                                                  | Módulo         | Empresa requerida | Riesgo        | Aprobación  | Workflow | Fase           |
+| -------- | ------------------------------- | ------------------------------------------------------ | -------------- | ----------------- | ------------- | ----------- | -------- | -------------- |
+| UXF-0001 | Registro                        | Usuario nuevo                                          | Identity       | No                | Bajo          | No          | 3        | MVP            |
+| UXF-0002 | Inicio de sesión                | Usuario                                                | Identity       | No                | Medio         | No          | 3        | MVP            |
+| UXF-0003 | Recuperación de acceso          | Usuario                                                | Identity       | No                | Medio         | No          | 3        | MVP            |
+| UXF-0004 | Invitación a Empresa            | Administrador                                          | Organizations  | Sí                | Bajo          | No          | 5        | MVP            |
+| UXF-0005 | Creación de Empresa             | Usuario                                                | Organizations  | No                | Bajo          | No          | 4        | MVP            |
+| UXF-0006 | Cambio de Empresa               | Usuario                                                | Organizations  | Sí                | Alto si falla | No          | 4        | MVP            |
+| UXF-0007 | Onboarding                      | Administrador                                          | Organizations  | Sí                | Bajo          | No          | 4, 5     | MVP            |
+| UXF-0008 | Carga de XML                    | Auxiliar, Contador                                     | Fiscal         | Sí                | Medio         | No          | 6, 7     | MVP            |
+| UXF-0009 | Carga múltiple                  | Auxiliar, Contador                                     | Fiscal         | Sí                | Medio         | No          | 6        | MVP            |
+| UXF-0010 | Procesamiento documental        | Auxiliar, Contador                                     | Documents      | Sí                | Bajo          | No          | 6, 7     | MVP            |
+| UXF-0011 | Revisión de CFDI                | Administrador, Contador, Auxiliar, Supervisor, Auditor | Fiscal         | Sí                | Medio         | No          | 7        | MVP            |
+| UXF-0012 | Detección de duplicados         | Administrador, Contador, Auxiliar                      | Fiscal         | Sí                | Medio         | No          | 7        | MVP            |
+| UXF-0013 | Clasificación documental        | Auxiliar, Contador                                     | Documents, AI  | Sí                | Bajo          | No          | 6        | MVP            |
+| UXF-0014 | Catálogo de cuentas             | Contador                                               | Accounting     | Sí                | Medio         | No          | —        | MVP            |
+| UXF-0015 | Creación de Póliza manual       | Auxiliar, Contador                                     | Accounting     | Sí                | Alto          | Sí          | 8        | MVP            |
+| UXF-0016 | Sugerencia de Póliza por IA     | Contador, Auxiliar                                     | AI, Accounting | Sí                | Alto          | Sí          | 8, 9     | MVP            |
+| UXF-0017 | Revisión y aprobación de Póliza | Contador, Supervisor                                   | Accounting     | Sí                | Alto          | Sí          | 8        | MVP            |
+| UXF-0018 | Corrección solicitada           | Contador, Supervisor                                   | Accounting, AI | Sí                | Medio         | Sí          | 8, 9     | Propuesta      |
+| UXF-0019 | Asistente fiscal                | Contador                                               | AI             | Sí                | Alto          | No          | 9        | MVP            |
+| UXF-0020 | Asistente contable              | Contador, Auxiliar                                     | AI             | Sí                | Medio         | No          | 9        | MVP            |
+| UXF-0021 | Conversación IA contextual      | Todos                                                  | AI             | Sí                | Medio         | No          | 9        | MVP            |
+| UXF-0022 | Fuentes y fundamentos           | Todos                                                  | AI             | Sí                | Bajo          | No          | 9        | MVP            |
+| UXF-0023 | Retroalimentación de IA         | Todos                                                  | AI             | Sí                | Bajo          | No          | 9        | MVP            |
+| UXF-0024 | Tareas y aprobaciones           | Contador, Supervisor                                   | Notifications  | Sí                | Alto          | Sí          | 9        | MVP            |
+| UXF-0025 | Centro de trabajo               | Contador, Supervisor                                   | Notifications  | Sí                | Medio         | No          | 9, 12    | MVP            |
+| UXF-0026 | Notificaciones                  | Todos                                                  | Notifications  | Sí                | Bajo          | No          | 12       | MVP            |
+| UXF-0027 | Búsqueda global                 | Todos                                                  | (transversal)  | Sí                | Medio         | No          | —        | MVP            |
+| UXF-0028 | Filtros y vistas guardadas      | Todos                                                  | (transversal)  | Sí                | Bajo          | No          | —        | MVP/intermedia |
+| UXF-0029 | Generación de reporte           | Contador, Administrador                                | Accounting     | Sí                | Bajo          | No          | 10       | MVP            |
+| UXF-0030 | Exportación                     | Contador, Administrador, Auditor                       | (transversal)  | Sí                | Medio         | Parcial     | —        | MVP            |
+| UXF-0031 | Conciliación                    | Contador                                               | Accounting     | Sí                | —             | Sí (futuro) | —        | Fuera de MVP   |
+| UXF-0032 | Cierre de periodo               | Administrador                                          | Organizations  | Sí                | Alto          | Sí          | 14       | MVP            |
+| UXF-0033 | Administración de usuarios      | Administrador                                          | Organizations  | Sí                | Alto          | No          | 5, 15    | MVP            |
+| UXF-0034 | Cambio de Rol                   | Administrador                                          | Organizations  | Sí                | Alto          | No          | 15       | MVP            |
+| UXF-0035 | Acceso denegado                 | Todos                                                  | (transversal)  | Variable          | Bajo          | No          | —        | MVP            |
+| UXF-0036 | Sesión expirada                 | Todos                                                  | Identity       | Variable          | Medio         | No          | 3        | MVP            |
+| UXF-0037 | Guardado de borradores          | Auxiliar, Contador                                     | Accounting     | Sí                | Bajo          | No          | 8        | MVP            |
+| UXF-0038 | Concurrencia                    | Todos                                                  | (transversal)  | Sí                | Alto si falla | No          | 8, 9     | MVP            |
+| UXF-0039 | Errores de red                  | Todos                                                  | (transversal)  | Variable          | Medio         | No          | 13       | MVP            |
+| UXF-0040 | Procesamiento fallido           | Quien inició                                           | (transversal)  | Sí                | Medio         | No          | 13       | MVP            |
+| UXF-0041 | Flujo móvil                     | Todos                                                  | (transversal)  | Sí                | Medio         | No          | —        | MVP            |
 
 ## 51. Matriz de decisiones
 
-| Decisión                    | Condición                                        | Respuesta del sistema                                       | Usuario autorizado                      | Alternativa                                                | Auditoría |
-| --------------------------- | ------------------------------------------------ | ----------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------- | --------- |
-| Aprobar Póliza              | Balanceada y en `PENDING_REVIEW`                 | Pasa a `DEFINITIVE`, inmutable                              | Contador, Supervisor (no quien capturó) | Rechazar, solicitar cambios                                | Sí        |
-| Rechazar Póliza             | Cualquier estado en revisión                     | Regresa a `DRAFT` con motivo                                | Contador, Supervisor                    | Reenviar tras corregir                                     | Sí        |
-| Aplicar Sugerencia de IA    | Aprobada por un humano                           | Se ejecuta vía Servicio de Aprobación                       | Contador, Supervisor                    | Editar antes de aprobar                                    | Sí        |
-| Cerrar Ejercicio            | Sin bloqueos técnicos (advertencias no bloquean) | Ejercicio `cerrado`, nuevas Pólizas de esa fecha bloqueadas | Administrador                           | Posponer el cierre                                         | Sí        |
-| Cambiar Rol de Usuario      | Solicitante no es el propio afectado             | Rol actualizado, permisos recalculados                      | Administrador                           | Ninguna (requiere otro Administrador si es sobre sí mismo) | Sí        |
-| Conceder acceso de soporte  | Motivo registrado                                | Acceso temporal concedido                                   | Administrador de plataforma             | Denegar                                                    | Sí        |
-| Descartar duplicado de CFDI | Folio Fiscal ya existe                           | No se crea segundo CFDI operativo                           | Auxiliar, Contador                      | Conservar como evidencia, escalar                          | Sí        |
-| Exportación masiva          | Volumen alto o dato agregado sensible            | Requiere confirmación reforzada                             | Rol con permiso de exportación          | Exportación acotada sin confirmación adicional             | Sí        |
+| Decisión                                   | Condición                                        | Respuesta del sistema                                                                                             | Usuario autorizado                      | Alternativa                                                                    | Auditoría          |
+| ------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------ | ------------------ |
+| Aprobar Póliza                             | Balanceada y en `PENDING_REVIEW`                 | Pasa a `DEFINITIVE`, inmutable                                                                                    | Contador, Supervisor (no quien capturó) | Rechazar, solicitar cambios                                                    | Sí                 |
+| Rechazar Póliza                            | Cualquier estado en revisión                     | Regresa a `DRAFT` con motivo                                                                                      | Contador, Supervisor                    | Reenviar tras corregir                                                         | Sí                 |
+| Aplicar Sugerencia de IA                   | Aprobada por un humano                           | Se ejecuta vía Servicio de Aprobación                                                                             | Contador, Supervisor                    | Editar antes de aprobar                                                        | Sí                 |
+| Cerrar Ejercicio                           | Sin bloqueos técnicos (advertencias no bloquean) | Ejercicio `cerrado`, nuevas Pólizas de esa fecha bloqueadas                                                       | Administrador                           | Posponer el cierre                                                             | Sí                 |
+| Cambiar Rol de Usuario                     | Solicitante no es el propio afectado             | Rol actualizado, permisos recalculados                                                                            | Administrador                           | Ninguna (requiere otro Administrador si es sobre sí mismo)                     | Sí                 |
+| Conceder acceso de soporte                 | Motivo registrado                                | Acceso temporal concedido                                                                                         | Administrador de plataforma             | Denegar                                                                        | Sí                 |
+| Duplicado de CFDI (Folio Fiscal ya existe) | Detectado en extracción asíncrona                | No se crea segundo CFDI operativo; **decisión pendiente de Q-001** — sin confirmación de usuario aprobada todavía | Administrador, Auxiliar, Contador       | La resolución (descartar/conservar/escalar) **no está definida**; ver UXF-0012 | Pendiente de Q-001 |
+| Exportación masiva                         | Volumen alto o dato agregado sensible            | Requiere confirmación reforzada                                                                                   | Rol con permiso de exportación          | Exportación acotada sin confirmación adicional                                 | Sí                 |
 
 ## 52. Matriz de errores y recuperación
 
-| Error                               | Causa                                | Mensaje                               | Acción ofrecida                       | Preservación de datos                                        | Reintento                    |
-| ----------------------------------- | ------------------------------------ | ------------------------------------- | ------------------------------------- | ------------------------------------------------------------ | ---------------------------- |
-| Credenciales inválidas              | Correo o contraseña incorrectos      | Genérico, sin indicar cuál campo      | Reintentar, recuperar acceso          | N/A                                                          | Sí, con bloqueo progresivo   |
-| Póliza descuadrada                  | Cargos ≠ Abonos                      | Diferencia exacta mostrada            | Corregir movimientos                  | Borrador conservado                                          | Sí, tras corrección          |
-| CFDI duplicado                      | Folio Fiscal ya existe en la Empresa | Referencia al Documento existente     | Ver UXF-0012                          | El intento nuevo no se pierde, queda como decisión pendiente | Depende de la decisión       |
-| Archivo rechazado                   | Formato/tamaño/contenido no válido   | Motivo específico                     | Reintentar con otro archivo           | Metadatos del intento fallido conservados                    | Sí                           |
-| Sesión expirada a medio formulario  | Inactividad prolongada               | Aviso antes de perder acceso          | Reautenticar                          | Borrador conservado localmente (UXF-0036)                    | Automático tras reautenticar |
-| Conflicto de versión (concurrencia) | Edición simultánea                   | Quién cambió qué                      | Ver actual, reaplicar cambio          | El cambio propio no se pierde silenciosamente                | Sí, sobre versión actual     |
-| Fallo de red en escritura           | Conectividad                         | Estado "no confirmado"                | Reintentar manualmente                | No se muestra éxito falso                                    | Sí, con idempotencia         |
-| Job fallido                         | Error de procesamiento               | Motivo + identificador de correlación | Reintentar, corregir origen           | Archivo/origen preservado                                    | Sí                           |
-| Ejercicio cerrado                   | Fecha fuera del Ejercicio abierto    | Explicación + sugerencia de ajuste    | Póliza de ajuste en Ejercicio abierto | Póliza original no se pierde                                 | No aplica directamente       |
-| Acceso denegado                     | Rol sin permiso                      | Rol requerido, sin exponer el recurso | Regresar, solicitar acceso            | N/A                                                          | No aplica                    |
+| Error                               | Causa                                                                    | Mensaje                                                                 | Acción ofrecida                          | Preservación de datos                                                         | Reintento                    |
+| ----------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------- |
+| Credenciales inválidas              | Correo o contraseña incorrectos                                          | Genérico, sin indicar cuál campo                                        | Reintentar, recuperar acceso             | N/A                                                                           | Sí, con bloqueo progresivo   |
+| Póliza descuadrada                  | Cargos ≠ Abonos                                                          | Diferencia exacta mostrada                                              | Corregir movimientos                     | Borrador conservado                                                           | Sí, tras corrección          |
+| CFDI duplicado                      | Folio Fiscal ya existe en la Empresa (detectado en extracción asíncrona) | No hay `409`; el Documento queda en procesamiento, incidente registrado | Ver UXF-0012 — **UX pendiente de Q-001** | El intento nuevo no se pierde; evidencia conservada, decisión fiscal detenida | Pendiente de Q-001           |
+| Archivo rechazado                   | Formato/tamaño/contenido no válido                                       | Motivo específico                                                       | Reintentar con otro archivo              | Metadatos del intento fallido conservados                                     | Sí                           |
+| Sesión expirada a medio formulario  | Inactividad prolongada                                                   | Aviso antes de perder acceso                                            | Reautenticar                             | Borrador conservado localmente (UXF-0036)                                     | Automático tras reautenticar |
+| Conflicto de versión (concurrencia) | Edición simultánea                                                       | Quién cambió qué                                                        | Ver actual, reaplicar cambio             | El cambio propio no se pierde silenciosamente                                 | Sí, sobre versión actual     |
+| Fallo de red en escritura           | Conectividad                                                             | Estado "no confirmado"                                                  | Reintentar manualmente                   | No se muestra éxito falso                                                     | Sí, con idempotencia         |
+| Job fallido                         | Error de procesamiento                                                   | Motivo + identificador de correlación                                   | Reintentar, corregir origen              | Archivo/origen preservado                                                     | Sí                           |
+| Ejercicio cerrado                   | Fecha fuera del Ejercicio abierto                                        | Explicación + sugerencia de ajuste                                      | Póliza de ajuste en Ejercicio abierto    | Póliza original no se pierde                                                  | No aplica directamente       |
+| Acceso denegado                     | Rol sin permiso                                                          | Rol requerido, sin exponer el recurso                                   | Regresar, solicitar acceso               | N/A                                                                           | No aplica                    |
 
 ## 53. Matriz de trazabilidad
 

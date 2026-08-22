@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Modulo API ContaIA'
+  short_description: 'Crea API segura y multiempresa'
+  default_prompt: 'Usa $contaia-api-module para implementar este modulo de backend.'

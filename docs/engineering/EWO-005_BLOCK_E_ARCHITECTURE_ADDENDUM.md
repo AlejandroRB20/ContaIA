@@ -159,7 +159,7 @@ Este documento **complementa** el plan original. No reemplaza ninguna sección d
 | `CfdiModule` — `CfdiService`, `CfdiController`, `CfdiRepository`                    | API-0027, API-0028                                                                                                           |
 | `JobsController`                                                                    | API-0055                                                                                                                     |
 | API-0026 (`GET /documents/:documentId/download`)                                    | Descarga segura via URL prefirmada (AD-7)                                                                                    |
-| Seed — permiso `cfdi.read`                                                          | Asignado a ADMINISTRADOR, CONTADOR y AUXILIAR (AD nuevo — §12)                                                               |
+| Seed — permiso `cfdi.read`                                                          | Asignado a ADMINISTRADOR, CONTADOR, AUXILIAR, SUPERVISOR y AUDITOR (§12, actualizado por D-011)                              |
 | `fast-xml-parser` instalado                                                         | Dependencia de parsing XML                                                                                                   |
 | BullMQ `removeOnComplete`/`removeOnFail`                                            | Política de retención desde el inicio (AD-12)                                                                                |
 | Reconciliación startup + periódica                                                  | Jobs y documentos atascados (sección 10)                                                                                     |
@@ -298,11 +298,11 @@ Ejemplo serializado:
 
 **Problema (PA-3):** El worker no puede devolver un HTTP 409 al cliente. Solo puede actuar sobre estados persistidos.
 
-> ⚠ **BUSINESS RULE PENDIENTE — la política de esta decisión NO está aprobada (D-007, §9.3).** Registrada en `brain/QUESTIONS.md` **Q-001**. Lo que sigue describe el **mecanismo de detección** (aprobado) y una **propuesta de tratamiento** (no aprobada). Hasta que el responsable de producto apruebe la regla, el worker **no debe fijar `REJECTED`/`CFDI_DUPLICATE` de forma automática**: clasifica como **error recuperable con log de incidente y métrica dedicada**, sin transición terminal del `Document`. Motivo: rechazar un comprobante fiscal es una decisión de negocio con consecuencias contables para el usuario, y `CLAUDE.md` regla 6 impide fijarla sin fuente validada.
+> ✅ **BUSINESS RULE APROBADA — D-013 (2026-08-05).** Q-001 resuelta. El responsable de producto aprobó el rechazo automático con `CFDI_DUPLICATE`. El worker **debe fijar `REJECTED (CFDI_DUPLICATE)`** mediante `UnrecoverableError` inmediato — sin reintentos — cuando confirme por evidencia positiva que el `folioFiscal` pertenece a otro documento de la misma empresa. La salvaguarda provisional de §10.2.3 queda **derogada** por esta decisión. Ver `brain/DECISIONS.md` D-013 para justificación completa, contratos vinculantes y riesgos residuales. _(El texto histórico de "propuesta no aprobada" se conserva abajo para trazabilidad del proceso de decisión.)_
 
 **Mecanismo de detección (aprobado):** ver AD-10.2 — evidencia positiva, nunca `meta.target`.
 
-**Tratamiento propuesto, sujeto a aprobación:**
+**Tratamiento aprobado (D-013):**
 
 ```
 Document.status          = REJECTED
@@ -311,7 +311,7 @@ Job.status               = FAILED
 Job.error                = mensaje sanitizado (sin IDs internos ni detalles de DB)
 ```
 
-**Alternativas que la business rule debe resolver** (ninguna preseleccionada): (a) rechazar el documento duplicado, como arriba; (b) aceptarlo y marcarlo como duplicado no bloqueante, dejando ambos visibles para revisión humana; (c) escalarlo a revisión manual sin estado terminal automático. La elección depende de si un mismo folio fiscal cargado dos veces en la misma Empresa constituye un error del usuario, una recarga legítima, o un caso de sustitución — cuestión contable, no técnica.
+**Alternativas evaluadas y decisión** (D-013, 2026-08-05): (a) rechazar el documento duplicado ← **ELEGIDA**; (b) aceptarlo y marcarlo como duplicado no bloqueante; (c) escalarlo a revisión manual sin estado terminal. Se eligió (a): el UUID del SAT es irrepetible por construcción legal; el costo de implementación es mínimo (un `case` en el clasificador); las alternativas B y C introducen riesgo contable sistémico o infraestructura inexistente. Ver D-013 para justificación completa.
 
 **Cómo se detecta (procedimiento normativo en AD-10.2):** el duplicado se confirma por **evidencia positiva** — existe otro `Cfdi` con el mismo `companyId` + `folioFiscal` cuyo `documentId` es **distinto** al que se está procesando. No se deduce del nombre de la restricción violada ni del texto del error: `error.meta.target` no ofrece esa garantía en Prisma 6.19.x (AD-10.2).
 
@@ -1044,7 +1044,7 @@ El CASO E, por tanto, no describe «el ganador todavía no commiteó» tras un `
 
 **`P2002` en los `upsert` de hijos:** un `upsert` sobre su clave única declarada resuelve por sí mismo el caso "ya existe"; su carrera se absorbe dentro de la transacción, sin escapar. No es un rechazo fiscal.
 
-**Regla explícita:** ninguna violación relacionada con `CfdiConcept`, `CfdiTax`, ni con el mismo `documentId`, produce jamás un rechazo fiscal — son señales de idempotencia o de carrera transitoria. Y `CFDI_DUPLICATE` **no puede emitirse todavía de forma automática**: depende de la business rule pendiente de §9.3.
+**Regla explícita:** ninguna violación relacionada con `CfdiConcept`, `CfdiTax`, ni con el mismo `documentId`, produce jamás un rechazo fiscal — son señales de idempotencia o de carrera transitoria. `CFDI_DUPLICATE` **se emite como `UnrecoverableError` inmediato** cuando el `catch` externo confirma por evidencia positiva que el `folioFiscal` pertenece a otro documento de la misma empresa (D-013, aprobado 2026-08-05).
 
 ---
 
@@ -1054,14 +1054,14 @@ El CASO E, por tanto, no describe «el ganador todavía no commiteó» tras un `
 
 Se implementan con `UnrecoverableError` de BullMQ. **Antes de lanzar `UnrecoverableError`**, el processor debe ejecutar la Transacción C (`markAsRejected` + `markAsFailed`) — la persistencia en DB ocurre primero, el error se lanza después como señal a BullMQ de que no debe reintentar.
 
-| Error                                                                                                                                                                                                                                                                           | `rejectionReason`                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| XML malformado                                                                                                                                                                                                                                                                  | `XML_INVALID`                            |
-| Archivo no XML (`fileType ≠ 'XML'`)                                                                                                                                                                                                                                             | `UNSUPPORTED_FILE_TYPE`                  |
-| Versión CFDI no soportada                                                                                                                                                                                                                                                       | `UNSUPPORTED_CFDI_VERSION`               |
-| Estructura CFDI inválida                                                                                                                                                                                                                                                        | `CFDI_STRUCTURE_INVALID`                 |
-| ⚠ CFDI con `folioFiscal` duplicado — confirmado por evidencia positiva en el `catch` externo (otro documento con el mismo `folioFiscal`, AD-10.2). **BLOQUEADO: business rule pendiente (§9.3).** Hasta su aprobación se trata como recuperable + incidente, no como permanente | `CFDI_DUPLICATE` _(no emitible todavía)_ |
-| Objeto de Storage definitivamente inexistente                                                                                                                                                                                                                                   | `STORAGE_OBJECT_NOT_FOUND`               |
+| Error                                                                                                                                                                                                                                               | `rejectionReason`          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| XML malformado                                                                                                                                                                                                                                      | `XML_INVALID`              |
+| Archivo no XML (`fileType ≠ 'XML'`)                                                                                                                                                                                                                 | `UNSUPPORTED_FILE_TYPE`    |
+| Versión CFDI no soportada                                                                                                                                                                                                                           | `UNSUPPORTED_CFDI_VERSION` |
+| Estructura CFDI inválida                                                                                                                                                                                                                            | `CFDI_STRUCTURE_INVALID`   |
+| CFDI con `folioFiscal` duplicado — confirmado por evidencia positiva en el `catch` externo (otro documento con el mismo `folioFiscal`, AD-10.2). **Aprobado como permanente (D-013, 2026-08-05).** `UnrecoverableError` inmediato — sin reintentos. | `CFDI_DUPLICATE`           |
+| Objeto de Storage definitivamente inexistente                                                                                                                                                                                                       | `STORAGE_OBJECT_NOT_FOUND` |
 
 #### Errores recuperables (reintentables)
 
@@ -1323,7 +1323,7 @@ Consecuencia vinculante: **el parser tiene prohibido derivar un instante** a par
 
 #### Contrato aprobado e implementado (D-009 parte 3)
 
-El responsable de producto aprobó la corrección el 2026-08-02 (alternativa C de D-009) y quedó **implementada** el 2026-08-04. Contrato definitivo:
+El responsable de producto aprobó la corrección el 2026-08-02 (alternativa C de D-009) y quedó **implementada** el 2026-08-03 (fecha local del repositorio; ajuste cronológico registrado en `brain/DECISIONS.md` D-009 — el nombre de la migración `20260804013104_…` es un timestamp **UTC** de Prisma y no una fecha de calendario local). Contrato definitivo:
 
 | Artefacto                            | Estado anterior               | Contrato vigente                                         | Tarea que lo cerró         |
 | ------------------------------------ | ----------------------------- | -------------------------------------------------------- | -------------------------- |
@@ -1532,8 +1532,8 @@ BullMQ dispara Job { jobId, documentId, companyId }
     │                 CASO B  PROCESSED pero Job/Cfdi incompatible
     │                                                 → inconsistencia: incidente, sin éxito
     │                 CASO E  PROCESSING sin agregado → carrera no demostrada: recuperable
-    │                 CASO F  folio de OTRO documento → Q-001 PENDIENTE: recuperable +
-    │                                                    incidente (NUNCA REJECTED)
+    │                 CASO F  folio de OTRO documento → D-013: UnrecoverableError
+    │                                                    (CFDI_DUPLICATE) — permanente
     │                 CASO G  sin coincidencia        → técnico: recuperable + incidente
     │           esRecuperable(e)  → relanzar (BullMQ reintenta), sin Transacción C
     │         }
@@ -1548,12 +1548,11 @@ BullMQ dispara Job { jobId, documentId, companyId }
     Si NO esTerminal:
       → solo log sanitizado (WARN); NO tocar Document ni Job; BullMQ reintentará
     Si esTerminal:
-      → SALVAGUARDA Q-001 PREVIA (§10.2.3) — consultar evidencia positiva:
-          ¿existe Cfdi con mismo companyId_folioFiscal y OTRO documentId?
-            SÍ → NO ejecutar Transacción C. Document sigue PROCESSING;
-                 Job = FAILED; incidente PENDIENTE_Q001_FOLIO_DUPLICADO + métrica
-            NO → Transacción C condicional (WHERE Document.status='PROCESSING')
-                 con rejectionReason = PROCESSING_FAILED
+      → SALVAGUARDA Q-001 DEROGADA (§10.2.3) — D-013 (2026-08-05).
+          Caso F ya no llega aquí: el processor lanzó UnrecoverableError antes.
+          Cualquier terminal aquí es agotamiento genuino → PROCESSING_FAILED.
+          → Transacción C condicional (WHERE Document.status='PROCESSING')
+               con rejectionReason = PROCESSING_FAILED
       → log sanitizado (ERROR)
     [La reconciliación (§10) actúa como tercera capa si el handler nunca corrió]
 ```
@@ -1649,9 +1648,9 @@ Ese trabajo duplicado se **descarta** en el rollback del perdedor: es coste, no 
 
 Ninguna afirmación de este addendum sobre el worker describe código existente. Toda la §7 es especificación.
 
-### 9.3 Business rule pendiente — `folioFiscal` duplicado de otro documento
+### 9.3 Business rule — `folioFiscal` duplicado de otro documento
 
-**No aprobada.** Ver AD-3 y `brain/QUESTIONS.md` **Q-001**. Hasta que exista regla de negocio aprobada por el responsable de producto, el worker **no fija `REJECTED`/`CFDI_DUPLICATE` automáticamente**: registra incidente y clasifica como recuperable. Este es el único punto de D-007 que queda deliberadamente abierto.
+**Aprobada (D-013, 2026-08-05).** Ver AD-3 y `brain/DECISIONS.md` **D-013**. El worker **fija `REJECTED (CFDI_DUPLICATE)`** automáticamente mediante `UnrecoverableError` inmediato cuando confirma por evidencia positiva que el `folioFiscal` pertenece a otro documento de la misma empresa. Q-001 queda resuelta. D-007 ya no tiene puntos abiertos.
 
 ### 9.4 Alternativa futura — _claim_ / _lease_ explícito (post-MVP, NO parte de D-007)
 
@@ -1984,37 +1983,27 @@ Las comprobaciones 2 y 3 son posibles **porque el checksum se escribe en la mism
 
 **Por qué no se degrada a `FAILED + REJECTED`:** `COMPLETED` es evidencia de que el trabajo se realizó. Convertirlo en rechazo sin poder probar lo contrario arriesga rechazar fiscalmente un documento correctamente procesado y destruye la evidencia del intento. **Y por qué tampoco se promueve a `PROCESSED`:** el reconciliador no puede demostrar la procedencia del agregado. Un documento detenido en `PROCESSING` con un incidente visible es un estado incómodo pero **honesto**; tanto un `REJECTED` falso como un `PROCESSED` falso son datos fiscales incorrectos. Se prefiere lo primero.
 
-#### 10.2.3 Salvaguarda de Q-001 — el agotamiento no puede rechazar por la puerta de atrás
+#### 10.2.3 ~~Salvaguarda de Q-001~~ — DEROGADA por D-013 (2026-08-05)
 
-Mientras Q-001 siga pendiente, una colisión de `folioFiscal` con **otro** documento se clasifica como **error recuperable** (AD-10.2 caso F). Esa clasificación tiene una consecuencia que debe cerrarse explícitamente:
+> ✅ **Q-001 resuelta.** Esta sección existía como salvaguarda temporal mientras la business rule de folio duplicado permanecía abierta. Con la aprobación de **D-013 (2026-08-05)** el Caso F pasa a ser un **error permanente** (`UnrecoverableError` con `CFDI_DUPLICATE`) — ya no es recuperable, ya no hay riesgo de rechazo silencioso por agotamiento, y la salvaguarda queda **derogada**.
 
-```
-folio duplicado → recuperable → BullMQ reintenta → vuelve a colisionar
-  → se agotan los intentos → el handler terminal marcaría
-     Document = REJECTED (PROCESSING_FAILED)
-
-  ← Eso es una DECISIÓN FISCAL tomada por omisión, tras haberla prohibido.
-```
-
-**Regla vinculante.** Antes de aplicar cualquier `REJECTED (PROCESSING_FAILED)` —tanto en el handler terminal (AD-4.2/AD-11) como en los casos 3, 5 y 9 de §10.2— **debe comprobarse si la causa raíz es una colisión de folio pendiente de Q-001**:
+**Comportamiento vigente (D-013):**
 
 ```
-Consulta:  findUnique Cfdi WHERE companyId_folioFiscal = { companyId, folioFiscal }
-           → encontrado con documentId DISTINTO al nuestro
-
-SÍ  → NO marcar REJECTED. NO marcar PROCESSING_FAILED.
-      → Document permanece en PROCESSING
-      → Job = FAILED (el trabajo técnico sí terminó sin éxito)
-      → Registrar INCIDENTE con causa 'PENDIENTE_Q001_FOLIO_DUPLICADO'
-      → Conservar la evidencia; la decisión fiscal queda DETENIDA
-      → Métrica dedicada para dimensionar el volumen afectado
-
-NO  → agotamiento genuino → REJECTED (PROCESSING_FAILED), como estaba previsto
+folio duplicado confirmado por evidencia positiva
+  → UnrecoverableError inmediato en el processor
+  → Transacción C:
+       Document = REJECTED (CFDI_DUPLICATE)
+       Job = FAILED
+  → BullMQ NO reintenta (UnrecoverableError)
+  → Sin riesgo de PROCESSING_FAILED por agotamiento silencioso
 ```
 
-**No se inventa ningún estado nuevo.** `Document` permanece en `PROCESSING` (valor ya existente en el enum `DocumentStatus`) y `Job` pasa a `FAILED` (valor ya existente en `JobStatus`). No se añade ninguna columna ni valor al schema: la distinción vive en el log de incidentes y en la métrica, no en el modelo de datos.
+**Lo que ya no aplica:** la comprobación previa en el handler terminal (`@OnWorkerEvent('failed')`) para detectar si la causa era Q-001 ya no es necesaria — la `UnrecoverableError` hace que el processor se encargue de la transición antes de devolver el control a BullMQ.
 
-**Coste asumido y documentado:** los documentos afectados quedan detenidos en `PROCESSING` hasta que Q-001 se resuelva. Es deliberado — es preferible un documento visiblemente detenido a un rechazo fiscal no aprobado (`CLAUDE.md` regla 6). El riesgo está registrado como **R-005** en `brain/RISKS.md`.
+**Texto histórico de la salvaguarda provisional** (conservado para trazabilidad del proceso de decisión):
+
+> Mientras Q-001 seguía pendiente, una colisión de `folioFiscal` con **otro** documento se clasificaba como error recuperable. Esa clasificación creaba el riesgo de que el agotamiento de intentos produjera `REJECTED (PROCESSING_FAILED)` — una decisión fiscal tomada por omisión. La salvaguarda exigía comprobar la evidencia positiva antes de aplicar `PROCESSING_FAILED` y, si se confirmaba la colisión de folio, mantener `Document` en `PROCESSING` con `Job = FAILED` y registrar incidente `PENDIENTE_Q001_FOLIO_DUPLICADO`. Ese riesgo estaba registrado como **R-005** en `brain/RISKS.md`. Ambos quedan cerrados con D-013.
 
 ### 10.3 Configuración central — variables obligatorias
 
@@ -2087,22 +2076,26 @@ El proyecto devuelve deliberadamente `404` en los tres casos para no filtrar la 
 
 ## 12. Matriz RBAC final — `cfdi.read`
 
-**Decisión:** `cfdi.read` debe agregarse al `PERMISSION_CATALOG` del seed. Los roles con acceso son:
+> **Actualizada el 2026-08-06 para reflejar `D-011`** (`brain/DECISIONS.md`, `EWO-SEC-NAV-001` `T03`). La tabla original de este addendum (2026-07-24) excluía a `SUPERVISOR` y `AUDITOR` de `cfdi.read`; `D-011` revisó ese criterio y les concede lectura estrictamente de solo lectura. La matriz canónica vigente por acción, con la que esta tabla debe permanecer sincronizada, es `BR-PERM-004` en `docs/04_BUSINESS_RULES.md`; ante cualquier divergencia futura, `BR-PERM-004` prevalece sobre esta tabla. Esta corrección es exclusivamente documental — no modifica la arquitectura de concurrencia del worker (`D-007`, AD-1 a AD-12) ni ningún otro contenido de este addendum.
 
-| Rol             | `document.read` | `cfdi.read` | Razonamiento                                                                                                    |
-| --------------- | --------------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
-| `ADMINISTRADOR` | Sí              | **Sí**      | Obtiene todos los permisos del catálogo automáticamente (`PERMISSION_CATALOG.map(p => p.key)` — línea del seed) |
-| `CONTADOR`      | Sí              | **Sí**      | Requiere datos fiscales para contabilidad                                                                       |
-| `AUXILIAR`      | Sí              | **Sí**      | Requiere datos fiscales para captura                                                                            |
-| `SUPERVISOR`    | Sí              | **No**      | Puede ver metadatos y descargar archivo original, no datos CFDI extraídos                                       |
-| `AUDITOR`       | Sí              | **No**      | Puede ver metadatos y descargar archivo original, no datos CFDI extraídos                                       |
+**Decisión:** `cfdi.read` está agregado al `PERMISSION_CATALOG` del seed (`packages/database/prisma/permissions-catalog.ts`). Los roles con acceso son:
+
+| Rol             | `document.read` | `cfdi.read`    | `document.download` | Razonamiento                                                                                                                                                                                 |
+| --------------- | --------------- | -------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMINISTRADOR` | Sí              | **Sí**         | **Sí**              | Obtiene todos los permisos del catálogo automáticamente (`PERMISSION_CATALOG.map(p => p.key)` — línea del seed)                                                                              |
+| `CONTADOR`      | Sí              | **Sí**         | **Sí**              | Requiere datos fiscales para contabilidad                                                                                                                                                    |
+| `AUXILIAR`      | Sí              | **Sí**         | **Sí**              | Requiere datos fiscales para captura                                                                                                                                                         |
+| `SUPERVISOR`    | Sí              | **Sí** (D-011) | **Sí**              | Revisa y aprueba casos sensibles; `docs/04` §5.1 le concede acceso a evidencia — lectura estrictamente de solo lectura, nunca `cfdi.generate`/`cfdi.cancel`                                  |
+| `AUDITOR`       | Sí              | **Sí** (D-011) | **Sí**              | Rol de auditoría con acceso de solo lectura; el CFDI es el soporte legal del asiento contable que ya puede leer — lectura estrictamente de solo lectura, nunca `cfdi.generate`/`cfdi.cancel` |
 
 **Aclaraciones:**
 
-- `document.read` no implica `cfdi.read`. Son permisos distintos con propósitos distintos.
-- Acceder al archivo XML original (download) y acceder a los datos fiscales extraídos (CFDI) son operaciones con diferente sensibilidad fiscal.
-- El plan original §4.4 especificaba `cfdi.read` solo para CONTADOR y AUXILIAR. Esta decisión amplía el acceso a ADMINISTRADOR, coherente con el patrón general del seed donde ADMINISTRADOR recibe todos los permisos. La documentación del plan original §4.4 deberá actualizarse para incluir a ADMINISTRADOR.
-- En el seed actual, `ADMINISTRADOR` ya recibe todos los permisos explícitamente — no requiere cambio en la lógica del seed, solo agregar `cfdi.read` al `PERMISSION_CATALOG`.
+- `document.read` no implica `cfdi.read`, y ninguno de los dos implica `document.download`. Son tres permisos distintos con propósitos distintos.
+- Acceder al archivo XML original (descarga) y acceder a los datos fiscales extraídos (CFDI) son operaciones con diferente sensibilidad fiscal, gobernadas por claves distintas: **la descarga del XML original depende de `document.download`, nunca de `cfdi.read`** — `cfdi.read` autoriza únicamente listar, ver resumen y ver datos fiscales estructurados (D-011, contrato vinculante puntos 6–7 y 10). Ver `BR-PERM-004` para la matriz completa por recurso/acción.
+- `SUPERVISOR` y `AUDITOR` reciben `cfdi.read` en modo estrictamente lectura: nunca `cfdi.generate` ni `cfdi.cancel` (D-011, contrato vinculante puntos 6–7).
+- Platform Admin (`isPlatformAdmin`) **no forma parte de esta matriz**: no es un valor de `RoleName`, no puede aparecer en `ROLE_PERMISSIONS` por construcción del tipo, y no hereda ninguno de estos permisos de forma implícita (`D-010`).
+- El plan original §4.4 especificaba `cfdi.read` solo para CONTADOR y AUXILIAR. El seed lo amplió primero a ADMINISTRADOR (coherente con el patrón general del catálogo, donde ADMINISTRADOR recibe todos los permisos) y después, por `D-011`, a SUPERVISOR y AUDITOR.
+- En el seed actual, `ADMINISTRADOR` ya recibe todos los permisos explícitamente — no requiere cambio en la lógica del seed.
 
 ---
 
@@ -2247,13 +2240,13 @@ Los criterios 1–12 del plan original (§7) siguen vigentes. Criterios adiciona
 | 25  | XML con `<!DOCTYPE`, `<!ENTITY` o contenido XXE → `REJECTED (XML_INVALID)`                                                                                                                                                                                                                                                                                                                                                                                                       | §5                                                                        |
 | 26  | XML con BOM UTF-8 → procesado normalmente tras normalización                                                                                                                                                                                                                                                                                                                                                                                                                     | §5                                                                        |
 | 27  | XML con BOM UTF-16 o encoding no UTF-8 → `REJECTED (XML_INVALID)`                                                                                                                                                                                                                                                                                                                                                                                                                | §5                                                                        |
-| 28  | API-0027 y API-0028 devuelven 403/404 para SUPERVISOR y AUDITOR                                                                                                                                                                                                                                                                                                                                                                                                                  | §12                                                                       |
+| 28  | API-0027 y API-0028 devuelven 200 para ADMINISTRADOR, CONTADOR, AUXILIAR, SUPERVISOR y AUDITOR (todos con `cfdi.read`, D-011); devuelven 403 únicamente para ESTUDIANTE (sin entrada en `ROLE_PERMISSIONS`)                                                                                                                                                                                                                                                                      | §12, D-011                                                                |
 | 29  | ADMINISTRADOR puede acceder a API-0027 y API-0028                                                                                                                                                                                                                                                                                                                                                                                                                                | §12                                                                       |
 | 30  | Un usuario de otra empresa que intenta acceder a una ruta plana recibe 404                                                                                                                                                                                                                                                                                                                                                                                                       | §11                                                                       |
 | 31  | Jobs completados y fallidos no se acumulan ilimitadamente en Redis                                                                                                                                                                                                                                                                                                                                                                                                               | AD-12                                                                     |
 | 32  | Jobs en `QUEUED` sin entrada en Redis son re-encolados en el arranque del worker                                                                                                                                                                                                                                                                                                                                                                                                 | §10                                                                       |
 | 33  | Jobs en `PROCESSING` sin actividad durante más del umbral configurado son reconciliados                                                                                                                                                                                                                                                                                                                                                                                          | §10                                                                       |
-| 34  | `cfdi.read` existe en la tabla `permissions` y está asignado a ADMINISTRADOR, CONTADOR y AUXILIAR                                                                                                                                                                                                                                                                                                                                                                                | §12                                                                       |
+| 34  | `cfdi.read` existe en la tabla `permissions` y está asignado a ADMINISTRADOR, CONTADOR, AUXILIAR, SUPERVISOR y AUDITOR (D-011) — estrictamente de lectura, nunca junto con `cfdi.generate`/`cfdi.cancel` para SUPERVISOR/AUDITOR                                                                                                                                                                                                                                                 | §12, D-011                                                                |
 | 35  | `CfdiTax` de concepto no puede referenciar un concepto de otro CFDI, incluso en la misma empresa — rechazado por FK compuesta en base de datos                                                                                                                                                                                                                                                                                                                                   | AD-5                                                                      |
 | 36  | Un `CfdiConcept`/`CfdiTax` con `companyId` que no coincide con el de su `Cfdi` padre es rechazado por la FK compuesta en base de datos, no solo por el repositorio                                                                                                                                                                                                                                                                                                               | AD-5                                                                      |
 | 37  | Un `CfdiTax` con `scope`/`cfdiConceptId` incoherentes (p. ej. `scope=CFDI` con `cfdiConceptId` no nulo) es rechazado por el CHECK de base de datos                                                                                                                                                                                                                                                                                                                               | AD-5                                                                      |
@@ -2378,39 +2371,39 @@ Los criterios 1–12 del plan original (§7) siguen vigentes. Criterios adiciona
 
 > **Ninguno de estos gates se ha ejecutado.** Son especificación. Todos permanecen **PENDIENTES**.
 
-| #    | Gate                                                                                   | Resultado esperado                                                                                                                |
-| ---- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| G-01 | Carrera de dos workers sobre el mismo `documentId`                                     | Exactamente un `Cfdi`, un agregado, un `PROCESSED`, un `Job COMPLETED`                                                            |
-| G-02 | El ganador **confirma**                                                                | El perdedor recibe la violación **ya definitiva** y clasifica CASO A → éxito                                                      |
-| G-03 | El ganador **revierte**                                                                | El `INSERT` del perdedor continúa y **él** se convierte en ganador                                                                |
-| G-04 | Colisión en el **último** intento de BullMQ                                            | `COMPLETED`, nunca `REJECTED`/`FAILED`                                                                                            |
-| G-05 | Rollback ante fallo en **cada** escritura del agregado (cabecera, cada hijo, checksum) | Sin rastro parcial en ninguna tabla                                                                                               |
-| G-06 | `Document updateMany.count === 0`                                                      | Rollback total; clasificación por AD-10.2                                                                                         |
-| G-07 | `Job updateMany.count === 0`                                                           | Rollback total; **`Document` NO queda `PROCESSED`**                                                                               |
-| G-08 | `Job` ausente al cerrar                                                                | `count !== 1` → rollback → CASO B/D                                                                                               |
-| G-09 | `Job = FAILED` al cerrar                                                               | `count !== 1` → rollback → CASO B                                                                                                 |
-| G-10 | `Job = CANCELLED` al cerrar                                                            | `count !== 1` → rollback → CASO B                                                                                                 |
-| G-11 | `Job = COMPLETED` al cerrar                                                            | `count !== 1` → rollback → CASO A o B según evidencia                                                                             |
-| G-12 | `Job` de **otro tenant**                                                               | `count !== 1` → rollback; ninguna escritura cruzada                                                                               |
-| G-13 | `Document = REJECTED` al arbitrar                                                      | CASO C: sin escritura, sin promoción a `PROCESSED`                                                                                |
-| G-14 | `Document` ausente al arbitrar                                                         | CASO D: permanente de integridad, sin reintento ciego                                                                             |
-| G-15 | Folio de **otro** documento                                                            | CASO F: recuperable + incidente; **sin `REJECTED`** (Q-001)                                                                       |
-| G-16 | Agotamiento de intentos **causado por** folio duplicado                                | `Document` sigue `PROCESSING`, `Job = FAILED`, incidente `PENDIENTE_Q001_FOLIO_DUPLICADO` — **sin `PROCESSING_FAILED`** (§10.2.3) |
-| G-17 | Redis `waiting`                                                                        | Reconciliación no interviene                                                                                                      |
-| G-18 | Redis `delayed` (backoff)                                                              | Reconciliación no interviene                                                                                                      |
-| G-19 | Redis `prioritized`                                                                    | Reconciliación no interviene                                                                                                      |
-| G-20 | Redis `active`                                                                         | Reconciliación no interviene                                                                                                      |
-| G-21 | Redis `completed` **retenido** + `Document PROCESSING`                                 | Violación de invariante: incidente, **nunca `PROCESSED`**                                                                         |
-| G-22 | Redis `failed` **retenido** + `Document PROCESSING` sin `Cfdi`                         | Reconciliación actúa **sin esperar** a `removeOnFail`                                                                             |
-| G-23 | Redis **ausente** confirmado en 2 ciclos                                               | Rama de ausencia, distinta de los terminales retenidos                                                                            |
-| G-24 | `Cfdi` existente + `Document PROCESSING`                                               | **Violación de invariante**: incidente, sin escritura                                                                             |
-| G-25 | `Document = PROCESSED` sin `Cfdi`                                                      | Violación de invariante: incidente, sin reversión                                                                                 |
-| G-26 | Caída **antes** del commit                                                             | Sin rastro alguno; el reintento ejecuta el flujo completo                                                                         |
-| G-27 | Caída **después** del commit, antes de publicar efectos                                | Estado correcto en PostgreSQL; **el efecto externo se pierde** — evidencia de que post-commit no garantiza entrega (§9.5)         |
-| G-28 | FKs compuestas de `CfdiConcept`/`CfdiTax`                                              | Rechazo en base de datos, no solo en el repositorio                                                                               |
-| G-29 | CHECK `cfdi_taxes_scope_concept_check`                                                 | Existe tras las migraciones (`information_schema`) y rechaza las combinaciones inválidas                                          |
-| G-30 | Ausencia de `meta.target` en el flujo                                                  | Ninguna ruta de control lo lee                                                                                                    |
-| G-31 | _Outbox_, **solo si** se exige entrega garantizada                                     | No aplicable mientras el outbox sea post-MVP (§9.5)                                                                               |
+| #    | Gate                                                                                   | Resultado esperado                                                                                                          |
+| ---- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| G-01 | Carrera de dos workers sobre el mismo `documentId`                                     | Exactamente un `Cfdi`, un agregado, un `PROCESSED`, un `Job COMPLETED`                                                      |
+| G-02 | El ganador **confirma**                                                                | El perdedor recibe la violación **ya definitiva** y clasifica CASO A → éxito                                                |
+| G-03 | El ganador **revierte**                                                                | El `INSERT` del perdedor continúa y **él** se convierte en ganador                                                          |
+| G-04 | Colisión en el **último** intento de BullMQ                                            | `COMPLETED`, nunca `REJECTED`/`FAILED`                                                                                      |
+| G-05 | Rollback ante fallo en **cada** escritura del agregado (cabecera, cada hijo, checksum) | Sin rastro parcial en ninguna tabla                                                                                         |
+| G-06 | `Document updateMany.count === 0`                                                      | Rollback total; clasificación por AD-10.2                                                                                   |
+| G-07 | `Job updateMany.count === 0`                                                           | Rollback total; **`Document` NO queda `PROCESSED`**                                                                         |
+| G-08 | `Job` ausente al cerrar                                                                | `count !== 1` → rollback → CASO B/D                                                                                         |
+| G-09 | `Job = FAILED` al cerrar                                                               | `count !== 1` → rollback → CASO B                                                                                           |
+| G-10 | `Job = CANCELLED` al cerrar                                                            | `count !== 1` → rollback → CASO B                                                                                           |
+| G-11 | `Job = COMPLETED` al cerrar                                                            | `count !== 1` → rollback → CASO A o B según evidencia                                                                       |
+| G-12 | `Job` de **otro tenant**                                                               | `count !== 1` → rollback; ninguna escritura cruzada                                                                         |
+| G-13 | `Document = REJECTED` al arbitrar                                                      | CASO C: sin escritura, sin promoción a `PROCESSED`                                                                          |
+| G-14 | `Document` ausente al arbitrar                                                         | CASO D: permanente de integridad, sin reintento ciego                                                                       |
+| G-15 | Folio de **otro** documento                                                            | CASO F: **D-013 — permanente** `UnrecoverableError` → `REJECTED (CFDI_DUPLICATE)` + `Job FAILED`                            |
+| G-16 | ~~Agotamiento de intentos causado por folio duplicado~~                                | **DEROGADO — D-013 (2026-08-05).** Caso F ya no llega al agotamiento: `UnrecoverableError` en el processor lo cierra antes. |
+| G-17 | Redis `waiting`                                                                        | Reconciliación no interviene                                                                                                |
+| G-18 | Redis `delayed` (backoff)                                                              | Reconciliación no interviene                                                                                                |
+| G-19 | Redis `prioritized`                                                                    | Reconciliación no interviene                                                                                                |
+| G-20 | Redis `active`                                                                         | Reconciliación no interviene                                                                                                |
+| G-21 | Redis `completed` **retenido** + `Document PROCESSING`                                 | Violación de invariante: incidente, **nunca `PROCESSED`**                                                                   |
+| G-22 | Redis `failed` **retenido** + `Document PROCESSING` sin `Cfdi`                         | Reconciliación actúa **sin esperar** a `removeOnFail`                                                                       |
+| G-23 | Redis **ausente** confirmado en 2 ciclos                                               | Rama de ausencia, distinta de los terminales retenidos                                                                      |
+| G-24 | `Cfdi` existente + `Document PROCESSING`                                               | **Violación de invariante**: incidente, sin escritura                                                                       |
+| G-25 | `Document = PROCESSED` sin `Cfdi`                                                      | Violación de invariante: incidente, sin reversión                                                                           |
+| G-26 | Caída **antes** del commit                                                             | Sin rastro alguno; el reintento ejecuta el flujo completo                                                                   |
+| G-27 | Caída **después** del commit, antes de publicar efectos                                | Estado correcto en PostgreSQL; **el efecto externo se pierde** — evidencia de que post-commit no garantiza entrega (§9.5)   |
+| G-28 | FKs compuestas de `CfdiConcept`/`CfdiTax`                                              | Rechazo en base de datos, no solo en el repositorio                                                                         |
+| G-29 | CHECK `cfdi_taxes_scope_concept_check`                                                 | Existe tras las migraciones (`information_schema`) y rechaza las combinaciones inválidas                                    |
+| G-30 | Ausencia de `meta.target` en el flujo                                                  | Ninguna ruta de control lo lee                                                                                              |
+| G-31 | _Outbox_, **solo si** se exige entrega garantizada                                     | No aplicable mientras el outbox sea post-MVP (§9.5)                                                                         |
 
 ### 16.3 Validación experimental pendiente — no ejecutada
 
@@ -2519,13 +2512,13 @@ El Bloque E se declara **DONE** cuando:
 - [ ] Reconciliación en startup y periódica implementadas, respetando §10.0 (jamás transiciona un `Document` terminal) y §10.1 (todos los estados vivos de BullMQ).
 - [ ] `CfdiModule` con API-0027 y API-0028 implementados; requieren `cfdi.read`.
 - [ ] `JobsController` con API-0055 implementado; tenant-safe.
-- [ ] API-0026 implementada en `DocumentsController`; requiere `document.read`; restringida a estados `PROCESSING/PROCESSED/REJECTED`.
-- [ ] Permiso `cfdi.read` en seed, asignado automáticamente a ADMINISTRADOR (via catálogo) y explícitamente a CONTADOR y AUXILIAR.
+- [ ] API-0026 implementada en `DocumentsController`; requiere `document.download` (no `document.read` — clave independiente de descarga de binario, D-011; ver `docs/08_API_DESIGN.md` §9.5 nota `†`); restringida a estados `PROCESSING/PROCESSED/REJECTED`.
+- [ ] Permiso `cfdi.read` en seed, asignado automáticamente a ADMINISTRADOR (via catálogo) y explícitamente a CONTADOR, AUXILIAR, SUPERVISOR y AUDITOR (D-011, estrictamente de lectura).
 - [ ] BullMQ configurado con `removeOnComplete` y `removeOnFail` combinados (count + age) en `registerQueue.defaultJobOptions` (AD-12); opciones por-Job provisionales eliminadas de `BullMqJobsQueueAdapter.enqueueXmlExtraction()`.
 - [ ] `XmlProcessingModule` y `CfdiModule` registrados en `AppModule`.
 - [ ] Configuración central (§10.3) implementada con las 14 variables, validación de rango y fallo de arranque ante valor inválido — ningún consumidor con default local ni número hardcodeado.
 - [ ] Todos los criterios de aceptación 1–83 verificados.
-- [ ] **Business rule de `folioFiscal` duplicado aprobada por el responsable de producto** (§9.3) e implementada conforme a lo aprobado. Mientras siga pendiente, el Bloque E **no puede declararse DONE** con rechazo automático por duplicado.
+- [ ] **Business rule de `folioFiscal` duplicado aprobada e implementada (D-013, §9.3).** Aprobada 2026-08-05: `UnrecoverableError` → `REJECTED (CFDI_DUPLICATE)` + `Job FAILED`. Implementación pendiente en Sprint 5 (Caso F del clasificador). Sin migración de DB requerida.
 - [ ] Pruebas unitarias ≥ 80 % en todos los servicios y el worker.
 - [ ] Pruebas de integración pasando en contenedor Linux.
 - [ ] `pnpm run check` verde.

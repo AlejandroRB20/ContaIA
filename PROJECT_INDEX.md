@@ -90,15 +90,16 @@ Busca por categoría (Ctrl+F el nombre del dominio: "API", "Seguridad", "Auditor
 
 ## Engineering (EWO)
 
-| Documento                                                                                                                | Contenido                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| [`docs/engineering/EWO-001_FOUNDATION_REPORT.md`](docs/engineering/EWO-001_FOUNDATION_REPORT.md)                         | Cierre EWO-001 — Project Foundation                                                  |
-| [`docs/engineering/EWO-002_AUTH_REPORT.md`](docs/engineering/EWO-002_AUTH_REPORT.md)                                     | Cierre EWO-002 — Authentication & Authorization                                      |
-| [`docs/engineering/EWO-003_COMPANY_REPORT.md`](docs/engineering/EWO-003_COMPANY_REPORT.md)                               | Cierre EWO-003 — Organization & Company Management                                   |
-| [`docs/engineering/EWO-004_USER_RBAC_REPORT.md`](docs/engineering/EWO-004_USER_RBAC_REPORT.md)                           | Cierre EWO-004 — User, RBAC & Workspace Context                                      |
-| [`docs/engineering/EWO-005_DOCUMENTS_FISCAL_PLAN.md`](docs/engineering/EWO-005_DOCUMENTS_FISCAL_PLAN.md)                 | Plan técnico EWO-005 — Documents & Fiscal                                            |
-| [`docs/engineering/EWO-005_BLOCK_E_ARCHITECTURE_ADDENDUM.md`](docs/engineering/EWO-005_BLOCK_E_ARCHITECTURE_ADDENDUM.md) | Addendum de arquitectura, Bloque E (AD-*)                                            |
-| [`docs/engineering/EWO-005_IMPLEMENTATION_CHECKLIST.md`](docs/engineering/EWO-005_IMPLEMENTATION_CHECKLIST.md)           | Checklist tarea por tarea, EWO-005 — la fuente más detallada de "qué se hizo y cómo" |
+| Documento                                                                                                                | Contenido                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`docs/engineering/EWO-001_FOUNDATION_REPORT.md`](docs/engineering/EWO-001_FOUNDATION_REPORT.md)                         | Cierre EWO-001 — Project Foundation                                                                                                                                                                                                                               |
+| [`docs/engineering/EWO-002_AUTH_REPORT.md`](docs/engineering/EWO-002_AUTH_REPORT.md)                                     | Cierre EWO-002 — Authentication & Authorization                                                                                                                                                                                                                   |
+| [`docs/engineering/EWO-003_COMPANY_REPORT.md`](docs/engineering/EWO-003_COMPANY_REPORT.md)                               | Cierre EWO-003 — Organization & Company Management                                                                                                                                                                                                                |
+| [`docs/engineering/EWO-004_USER_RBAC_REPORT.md`](docs/engineering/EWO-004_USER_RBAC_REPORT.md)                           | Cierre EWO-004 — User, RBAC & Workspace Context                                                                                                                                                                                                                   |
+| [`docs/engineering/EWO-005_DOCUMENTS_FISCAL_PLAN.md`](docs/engineering/EWO-005_DOCUMENTS_FISCAL_PLAN.md)                 | Plan técnico EWO-005 — Documents & Fiscal                                                                                                                                                                                                                         |
+| [`docs/engineering/EWO-005_BLOCK_E_ARCHITECTURE_ADDENDUM.md`](docs/engineering/EWO-005_BLOCK_E_ARCHITECTURE_ADDENDUM.md) | Addendum de arquitectura, Bloque E (AD-*)                                                                                                                                                                                                                         |
+| [`docs/engineering/EWO-005_IMPLEMENTATION_CHECKLIST.md`](docs/engineering/EWO-005_IMPLEMENTATION_CHECKLIST.md)           | Checklist tarea por tarea, EWO-005 — la fuente más detallada de "qué se hizo y cómo"                                                                                                                                                                              |
+| [`docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) | Plan de corrección EWO-SEC-NAV-001 — Tenant Isolation & Navigation Contracts (`EN PROGRESO`, T01 `PASSED`, T02 `PASSED`, T04 `IMPLEMENTADA · PENDIENTE DE AUDITORÍA`, T03 `IMPLEMENTADA · PENDIENTE DE AUDITORÍA` — `cfdi.read` y `document.download` concedidos) |
 
 ## Auditorías
 
@@ -126,16 +127,18 @@ Busca por categoría (Ctrl+F el nombre del dominio: "API", "Seguridad", "Auditor
 
 ## Contexto, estado, historial y gobierno documental
 
-| Documento                                                      | Contenido                                                       |
-| -------------------------------------------------------------- | --------------------------------------------------------------- |
-| [`MASTER_CONTEXT.md`](MASTER_CONTEXT.md)                       | Contexto ejecutivo — puerta de entrada                          |
-| [`AI_CONTEXT.md`](AI_CONTEXT.md)                               | Estado vivo para continuidad entre sesiones de IA               |
-| [`DASHBOARD.md`](DASHBOARD.md)                                 | Tablero ejecutivo de estado por dominio                         |
-| [`CHANGELOG.md`](CHANGELOG.md)                                 | Historial cronológico detallado                                 |
-| [`AI_PLAYBOOK.md`](AI_PLAYBOOK.md)                             | Roles y protocolo de trabajo entre Claude Code, Codex y ChatGPT |
-| [`DOCUMENTATION_STYLE_GUIDE.md`](DOCUMENTATION_STYLE_GUIDE.md) | Estándar oficial de documentación del proyecto                  |
-| [`CLAUDE.md`](CLAUDE.md)                                       | Reglas obligatorias para Claude Code en este repositorio        |
-| [`README.md`](README.md)                                       | Punto de entrada técnico del monorepo                           |
+| Documento                                                                        | Contenido                                                                    |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [`MASTER_CONTEXT.md`](MASTER_CONTEXT.md)                                         | Contexto ejecutivo — puerta de entrada                                       |
+| [`MASTER_CONTEXT_v3_ARCHITECTURE.md`](MASTER_CONTEXT_v3_ARCHITECTURE.md)         | Especificación arquitectónica de `MASTER_CONTEXT_v3.md` (Fase 0, `Borrador`) |
+| [`MASTER_CONTEXT_v3_MIGRATION_MATRIX.md`](MASTER_CONTEXT_v3_MIGRATION_MATRIX.md) | Matriz de migración de v2.1 a v3 (Fase 1, `DRAFT`)                           |
+| [`AI_CONTEXT.md`](AI_CONTEXT.md)                                                 | Estado vivo para continuidad entre sesiones de IA                            |
+| [`DASHBOARD.md`](DASHBOARD.md)                                                   | Tablero ejecutivo de estado por dominio                                      |
+| [`CHANGELOG.md`](CHANGELOG.md)                                                   | Historial cronológico detallado                                              |
+| [`AI_PLAYBOOK.md`](AI_PLAYBOOK.md)                                               | Roles y protocolo de trabajo entre Claude Code, Codex y ChatGPT              |
+| [`DOCUMENTATION_STYLE_GUIDE.md`](DOCUMENTATION_STYLE_GUIDE.md)                   | Estándar oficial de documentación del proyecto                               |
+| [`CLAUDE.md`](CLAUDE.md)                                                         | Reglas obligatorias para Claude Code en este repositorio                     |
+| [`README.md`](README.md)                                                         | Punto de entrada técnico del monorepo                                        |
 
 ## Código (no documentación, referencia rápida de carpetas)
 

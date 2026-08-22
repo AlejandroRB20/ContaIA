@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Control de calidad ContaIA'
+  short_description: 'Revisa cambios antes de entregarlos'
+  default_prompt: 'Usa $contaia-quality-gate para revisar estos cambios de ContaIA.'

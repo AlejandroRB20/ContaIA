@@ -28,6 +28,7 @@ Vigente — repositorio activo del historial detallado del proyecto.
 - `E5-S4-T09` confirma las 14 variables XML/Jobs, validación fail-fast, composición en `SERVER_CONFIG`, inyección de `JOBS_ATTEMPTS` y `JOBS_BACKOFF_DELAY_MS`, con backoff canónico de `5000 ms`.
 - Evidencia de reauditoría: S3 31/31, Storage 46/46, Jobs sin PostgreSQL 21/21, Validation 50/50, Config 6/6, TypeScript, ESLint y `git diff --check` en `PASS`. `jobs.repository.spec.ts` y `jobs.service.spec.ts` requieren PostgreSQL dedicado; es una observación de entorno, no un defecto de código.
 - Las demás tareas conservan su estado vigente. No se implementa un consumidor BullMQ ni se altera Sprint 3.
+
 ## 2026-08-07 — Cierre administrativo de E5-S3-T06 y E5-S3-T07 (Sprint 3)
 
 **Solo documentación.** Sin cambios de código de producción, pruebas, `schema.prisma`, migraciones, frontend, worker ni arquitectura técnica.
@@ -52,6 +53,149 @@ Vigente — repositorio activo del historial detallado del proyecto.
 - Confirma el contrato `issuedAtLocal: string` aprobado, la persistencia `VARCHAR(19)` y la migración correctiva `20260804013104_preserve_cfdi_local_issue_datetime` sobre tabla vacía. `I-14` e `I-15` quedan **`RESOLVED`**.
 - `D-009` pasa a `PASSED`; `E5-S3-T06` queda desbloqueada, no iniciada; Sprint 3 continúa `IN_PROGRESS`. Sin cambios de código durante este cierre.
 
+## 2026-08-03 — Ajuste cronológico de D-009 (sin cambio arquitectónico)
+
+**Solo documentación.** Sin cambios de código, `schema.prisma`, migraciones ni pruebas. **No altera la decisión D-009 ni ninguna otra decisión `D-001`–`D-009`.**
+
+- Se normaliza la fecha documental de implementación de `D-009` de `2026-08-04` a **`2026-08-03`** en `AI_CONTEXT.md`, `brain/DECISIONS.md`, `docs/engineering/EWO-005_BLOCK_E_ARCHITECTURE_ADDENDUM.md` y `docs/engineering/EWO-005_IMPLEMENTATION_CHECKLIST.md`.
+- **Evidencia:** la fecha `2026-08-04` derivaba del nombre de la migración `20260804013104_preserve_cfdi_local_issue_datetime`, que Prisma genera con timestamp **UTC**. Convertido a la hora local del repositorio (`-06:00`) equivale a `2026-08-03 19:31:04`, once minutos antes del commit de implementación `6934b26` (`2026-08-03 19:42:21 -06:00`). Ningún commit del repositorio tiene fecha local posterior a `2026-08-03`.
+- **El nombre de la migración no se modifica** — es un artefacto aplicado e inmutable (principio de `D-008`). La corrección afecta únicamente prosa documental.
+- Nota metodológica: el error era exactamente el modo de falla que `D-009` existe para prohibir — adoptar un instante UTC como si fuera una fecha local. Registrado en `brain/DECISIONS.md` D-009 como ajuste cronológico.
+
+## 2026-08-03 — Fase 0 de `MASTER_CONTEXT_v3.md`: especificación arquitectónica
+
+**Solo documentación.** Sin cambios de código, `schema.prisma`, migraciones, pruebas ni dependencias. **No modifica ninguna decisión `D-001`–`D-009`, ninguna regla `BR-*`, ni el estado de ninguna tarea de EWO.**
+
+- Se crea [`MASTER_CONTEXT_v3_ARCHITECTURE.md`](MASTER_CONTEXT_v3_ARCHITECTURE.md) (v0.1, `Borrador`): especificación previa que define qué debe ser `MASTER_CONTEXT_v3.md` — identidad, alcance, jerarquía de autoridad documental, matriz de propiedad por dominio, matriz de fuentes de verdad, taxonomía de 13 tipos de artefacto, estrategia RAG, metadata por sección, arquitectura de 20 partes, criterios de aceptación, riesgos y plan de migración en 6 fases.
+- **`MASTER_CONTEXT_v3.md` no se creó** — su redacción requiere autorización separada del responsable de producto.
+- **Ubicación:** raíz del repositorio, no `docs/governance/`. `DOCUMENTATION_STYLE_GUIDE.md` §1 sitúa los documentos de contexto y gobierno en la raíz (`NOMBRE_EN_MAYÚSCULAS.md`), y `PROJECT_INDEX.md` §"Contexto, estado, historial y gobierno documental" agrupa los ocho existentes ahí, ninguno en subcarpeta. Además, `Governance` ya designa un Bounded Context del dominio (Trazabilidad/Auditoría) en `docs/05`, `docs/07` y `docs/09`, por lo que `docs/governance/` habría colisionado semánticamente.
+- `docs/AI_OS/` (11 documentos), `docs/frontend/CONTAIA_FUNCTIONAL_PROTOTYPE.md` y las 4 skills de `.claude/skills/` se clasifican explícitamente como **material sin autoridad**; no se versionaron ni se trataron como canónicos.
+
+## 2026-08-04 — Decisiones D-010, D-011 y D-012; apertura de EWO-SEC-NAV-001
+
+**Solo documentación.** Sin cambios de código, guards, controladores, frontend, `schema.prisma`, `seed.ts`, migraciones ni pruebas. **No modifica ninguna decisión `D-001`–`D-009`** salvo la restricción de alcance sobre `D-002` que `D-010` documenta expresamente. **Ninguna tarea implementada ni marcada `PASSED`.**
+
+- **Origen:** auditoría independiente de navegación sobre `docs/31_MASTER_SCREEN_MAP.md` y `docs/32_MASTER_NAVIGATION_ARCHITECTURE.md` (veredicto `RECHAZADO`, cuatro bloqueadores), confirmada contra el código sobre HEAD `b5b289d32fdcc8d7ab61fd62ecfe0316b8c75be8`.
+- **[`D-010`](brain/DECISIONS.md) — Platform Admin no hereda autorización company-scoped.** `APROBADA · PENDIENTE DE IMPLEMENTACIÓN`. El hallazgo `CRÍTICO` se confirma con **seis endpoints** expuestos, no los tres reportados: se identificaron además `GET /v1/companies/:companyId/memberships`, `PATCH /v1/memberships/:membershipId` y `DELETE /v1/memberships/:membershipId`. La causa raíz no es el bypass de los guards (intencional, `D-002`, con prueba que lo afirma) sino que **la denegación es opt-in por endpoint**, dependiente de que cada controlador inyecte `@Company()` — protección que `EWO-004` §10.3 aplicó enumerando manualmente los cuatro endpoints existentes el 2026-07-21. Restringe el alcance de `D-002` sin derogarla.
+- **[`D-011`](brain/DECISIONS.md) — Permisos de lectura de CFDI para Auditor y Supervisor; separación de `document.download`.** `APROBADA · PENDIENTE DE IMPLEMENTACIÓN`. Resuelve la contradicción interna de `docs/31` (línea 78 concede acceso «fiscal» al Auditor; línea 120 lo excluye de `PAGE-0020`) y la omisión del Administrador en `PAGE-0020` frente a `API-0027`. Distingue normativamente cinco recursos que la documentación trataba como uno. `seed.ts` **no fue modificado**.
+- **[`D-012`](brain/DECISIONS.md) — Identidad canónica de navegación de CFDI mediante `documentId`.** `APROBADA · PENDIENTE DE IMPLEMENTACIÓN`. Ruta canónica `/{companyId}/documentos/{documentId}/cfdi`. Resuelve un conflicto de **tres** formas de ruta. Criterio determinante: un Documento en `PENDING_UPLOAD`/`PROCESSING` no tiene fila `Cfdi`, por lo que una ruta con `cfdiId` es irresoluble durante todo el procesamiento. `folioFiscal` queda prohibido en URLs por privacidad. **No modifica `D-009` ni el contrato `issuedAtLocal`.**
+- Se crea [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) (`ABIERTA · NO INICIADA`), con `T01`–`T06`, orden `T01 → (T02 || T03 || T04) → T05 → T06`. Ninguna tarea introduce migración de base de datos.
+- **Relación con EWO-005:** `E5-S3-T06` **puede continuar** — no comparte superficie con la corrección. Se congelan los endpoints company-scoped nuevos hasta cerrar `T01` y la implementación definitiva del detalle de CFDI hasta cerrar `T04`. Esta Work Order **no sustituye ni cierra EWO-005**.
+- **Pendiente de aprobación humana:** la clave `document.download` no queda resuelta por este registro — se decide dentro de `T03`.
+
+## 2026-08-04 — Implementación de T01 (EWO-SEC-NAV-001): fail-closed en autorización company-scoped
+
+**Solo backend, `apps/api/src/` exclusivamente.** Sin cambios en controladores, frontend, `schema.prisma`, `seed.ts`, migraciones, rutas ni permisos CFDI. **`T01` queda `IMPLEMENTADA · PENDIENTE DE AUDITORÍA` — no `PASSED`.** No implementa `T02`–`T06`. No implementa `API-0053`.
+
+- Implementa el contrato vinculante de `D-010`. `CompanyGuard` deja de retornar acceso incondicional para `isPlatformAdmin`: resuelve Membership siempre y deniega con `403` si no existe, sin distinguir si el actor es Administrador de plataforma. La protección deja de depender de que un controlador use `@Company()` — nace en el guard.
+- Alineados con el mismo criterio, sin bypass por `isPlatformAdmin`: `PermissionGuard`, `RoleGuard`, `OwnershipGuard` (operan solo sobre `request.membership` ya resuelto) y `MembershipsService.assertActorIsCompanyAdmin` (exige Membership `ADMINISTRADOR` activa en la Empresa propietaria, resuelta desde el propio recurso — no confía en el `membershipId` como opaco).
+- **Los seis endpoints confirmados por el análisis de `D-010`** quedan protegidos: `PATCH /companies/:companyId/fiscal-profile`, `.../address`, `.../settings`, `GET /companies/:companyId/memberships`, `PATCH /memberships/:membershipId`, `DELETE /memberships/:membershipId`.
+- Nuevo evento `PLATFORM_ADMIN_COMPANY_ACCESS_DENIED` (`auth.events.ts`) y su listener en `AuditService` — registra `actorUserId`, `companyId`, `correlationId`, `result: 'FAILURE'`, sin `reason` y sin simular contexto de soporte JIT. Se emite únicamente cuando el actor denegado es Platform Admin, reutilizando el bus de eventos existente (sin dependencia nueva entre `CommonModule` y `AuditModule`).
+- Prueba de regresión estructural agregada en `company.guard.spec.ts`: un endpoint company-scoped que nunca invoca `@Company()`/`extractMembership()` en su handler queda protegido igual, porque la denegación ocurre en el guard antes de que el handler se ejecute.
+- Cuatro pruebas que afirmaban el bypass como comportamiento correcto (`company.guard.spec.ts`, `permission.guard.spec.ts`, `role.guard.spec.ts`, `ownership.guard.spec.ts`) fueron sustituidas por pruebas que verifican la denegación.
+- **Validación:** `tsc --noEmit` sin errores, `eslint src` sin errores, `nest build` compila, suite completa de `apps/api`: **40 suites, 608 pruebas, todas verdes** (598 antes de esta tarea).
+- Detalle completo: [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) §14.
+
+## 2026-08-04 — Corrección de hallazgos de la auditoría de T01 (EWO-SEC-NAV-001)
+
+**Solo backend, `apps/api/src/` y `apps/api/test/` exclusivamente.** Sin cambios en controladores, guards, servicios de negocio, frontend, `schema.prisma`, `seed.ts`, migraciones, rutas ni permisos CFDI — el veredicto de la auditoría fue `PENDIENTE DE CORRECCIÓN`, no un defecto de diseño; los tres hallazgos eran de cobertura de pruebas y de sincronización documental. **`T01` queda `IMPLEMENTADA · PENDIENTE DE REAUDITORÍA`; `D-010` queda `IMPLEMENTADA · PENDIENTE DE AUDITORÍA FINAL`. Ninguna se marca `PASSED`.** No se implementa `T02`–`T06`. No se modificó el diseño del evento `PLATFORM_ADMIN_COMPANY_ACCESS_DENIED`.
+
+- **Hallazgo 1 (MEDIO) — resuelto.** Nueva suite [`test/platform-admin-tenant-isolation.e2e-spec.ts`](apps/api/test/platform-admin-tenant-isolation.e2e-spec.ts): 10 pruebas HTTP autenticadas de extremo a extremo (mismo patrón que `auth.e2e-spec.ts`/`companies.e2e-spec.ts` — `Test.createTestingModule({ imports: [AppModule] })` + `supertest`, extendido con `.overrideProvider(...)` sobre los repositorios que la autenticación/autorización consultan, sin depender de PostgreSQL real). Cubre los seis endpoints confirmados con `403` real vía la cadena de guards, verifica que la mutación sensible nunca se invoca, y confirma para las rutas planas por `membershipId` que la empresa propietaria se resuelve desde el propio recurso objetivo (no un `membershipId` opaco). Incluye 3 casos positivos mínimos: un Administrador de Empresa con Membership activa sí opera, y un Platform Admin que además sostiene Membership real es autorizado por esa Membership — no por el booleano `isPlatformAdmin`.
+- **Hallazgo 2 (MEDIO) — resuelto.** Estados sincronizados: `T01` → `IMPLEMENTADA · PENDIENTE DE REAUDITORÍA`; `D-010` → `IMPLEMENTADA · PENDIENTE DE AUDITORÍA FINAL`; `EWO-SEC-NAV-001` → `EN PROGRESO`. Ninguna se marca `PASSED`; `T02`–`T06` conservan `NO INICIADA`.
+- **Hallazgo 3 (BAJO) — resuelto.** Nueva suite [`src/modules/audit/audit.service.spec.ts`](apps/api/src/modules/audit/audit.service.spec.ts): prueba directa del listener `onPlatformAdminCompanyAccessDenied` — payload persistido exacto (`actorUserId`, `companyId`, `correlationId`, `result: FAILURE`, sin campos ajenos ni `reason`), y comportamiento ante el fallo de `AuditRepository.append()` (el rechazo se propaga desde el método del servicio, sin silenciarlo — mismo patrón que el resto de listeners, ninguno usa `try/catch`). Complementada con un caso en la suite HTTP que confirma que el `403` no depende del éxito del listener: `EventEmitter2.emit()` no se espera desde el guard, por lo que la decisión de autorización ya está tomada antes de que el listener corra.
+- **Validación:** `tsc --noEmit` sin errores · `eslint src test` sin errores · `nest build` compila · `git diff --check` sin advertencias · suite unitaria completa **41 suites, 614 pruebas** (608 antes de esta corrección) · suite de integración **4 suites, 33 pruebas** (23 antes de esta corrección).
+- Detalle completo: [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) §15.
+
+## 2026-08-04 — Implementación de T02 (EWO-SEC-NAV-001): contrato único de destino tras cambio de Empresa
+
+**Solo frontend, `apps/web/src/` exclusivamente.** Sin cambios en backend, guards, controladores, `schema.prisma`, `seed.ts`, migraciones, rutas ni permisos CFDI. **`T02` queda `IMPLEMENTADA · PENDIENTE DE AUDITORÍA` — no `PASSED`.** No implementa `T03`–`T06`. No modifica `D-010`, `D-011` ni `D-012`.
+
+- Corrige el defecto donde cambiar de Empresa manualmente podía regresar a la Empresa anterior: `app-shell.tsx` enviaba `next` con la Empresa **actual** al selector, que lo usaba sin validar a cuál Empresa pertenecía.
+- Nuevo punto único de decisión `resolveDestination(next, chosenCompanyId, memberships)` en `apps/web/src/lib/safe-navigation.ts`: un `next` solo se conserva si es interno, pertenece a la Empresa elegida y existe Membership activa sobre ella; en cualquier otro caso resuelve a `/{chosenCompanyId}/inicio`. `safeInternalPath` se conserva sin cambios como capa de validación de forma.
+- Cambio manual (`app-shell.tsx`) deja de enviar `next`; recuperación de deep link (`login-form.tsx`, `[companyId]/layout.tsx`) sin cambios — `company-selector.tsx` ahora resuelve el destino final vía `resolveDestination`.
+- **Validación:** `vitest` (archivos afectados) 19/19 verdes · `tsc --noEmit` sin errores en los archivos modificados · `eslint` sin errores · `next build` compila · `git diff --check` sin advertencias.
+- Detalle completo: [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) §16.
+
+## 2026-08-04 — Cierre administrativo de T01 y T02 (EWO-SEC-NAV-001); D-010 PASSED
+
+**Solo documentación.** Sin cambios de código, pruebas, guards, `schema.prisma`, `seed.ts`, migraciones, rutas ni permisos CFDI. No se inicia `T03`–`T06`. `D-011` y `D-012` sin cambios.
+
+- Auditorías finales independientes `READ ONLY` de Codex sobre HEAD `b5b289d32fdcc8d7ab61fd62ecfe0316b8c75be8`: **`PASSED CON OBSERVACIONES`** para ambas. Evidencia: [`EWO-SEC-NAV-001-T01_FINAL_AUDIT.md`](docs/engineering/audits/EWO-SEC-NAV-001-T01_FINAL_AUDIT.md), [`EWO-SEC-NAV-001-T02_FINAL_AUDIT.md`](docs/engineering/audits/EWO-SEC-NAV-001-T02_FINAL_AUDIT.md).
+- `T01` pasa a `PASSED`; `D-010` cierra `IMPLEMENTADA · PASSED`. `T02` pasa a `PASSED`.
+- Dos observaciones `BAJO`, no bloqueantes, registradas como seguimiento: `T01-OBS-01` (encabezado de fecha de `AI_CONTEXT.md`, **resuelto** en este mismo cierre) y `T02-OBS-01` (prueba directa del botón "Cambiar empresa", **mejora futura**, no reabre `T02`).
+- `T03`/`T04` quedan desbloqueadas, no iniciadas (mutuamente independientes, conforme al orden de ejecución §6 del plan); `T05`/`T06` permanecen pendientes.
+- Detalle completo: [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) §17.
+
+## 2026-08-04 — Implementación de T04 (EWO-SEC-NAV-001): identidad canónica de CFDI por `documentId`
+
+**Solo documentación de arquitectura de información.** Sin cambios de código, frontend, backend, `schema.prisma`, permisos ni endpoints nuevos. No se inicia `T03`. `D-011` sin cambios. `D-012` **no se modificó en su contenido** (Contexto, Problema, Alternativas, Análisis, Decisión, Contrato vinculante) — solo su sección `Estado` se actualiza para reflejar la implementación, mismo patrón administrativo que `D-010` tras `T01`. **`T04` queda `IMPLEMENTADA · PENDIENTE DE AUDITORÍA` — no `PASSED`.**
+
+- Implementa el contrato vinculante de `D-012`: `documentId` es la identidad pública de navegación del Documento y su CFDI asociado; `cfdiId` permanece exclusivamente interno (nunca en URL); `folioFiscal` nunca aparece en una ruta.
+- Corrige tres formas de ruta incompatibles para el detalle de CFDI, convergiendo todas a `/{companyId}/documentos/{documentId}/cfdi`: `docs/14_INFORMATION_ARCHITECTURE.md` (`ROUTE-0019`), `docs/31_MASTER_SCREEN_MAP.md` (`PAGE-0020`), `docs/32_MASTER_NAVIGATION_ARCHITECTURE.md` (árbol de navegación — el CFDI cuelga de `/documentos/{documentId}/cfdi`; `/fiscal/cfdi` se conserva solo como listado, anotado como tal) y `docs/engineering/EWO-005_DOCUMENTS_FISCAL_PLAN.md` (fila de ruta de detalle). `docs/08_API_DESIGN.md` `API-0027` ya usaba `documentId`: sin cambio.
+- Sincronización de estado: `brain/DECISIONS.md` (`D-012`, solo `Estado`+`Historial`), `brain/DECISION_INDEX.md`, `AI_CONTEXT.md`, `PROJECT_INDEX.md`.
+- **Validación:** búsqueda global sin ocurrencias vigentes de `cfdiId`/`folioFiscal` como parámetro de ruta ni de las formas de ruta retiradas · `git diff --check` sin advertencias de contenido.
+- Detalle completo: [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) §18.
+
+## 2026-08-04 — Implementación parcial de T03 (EWO-SEC-NAV-001): `cfdi.read` para Auditor y Supervisor
+
+**Catálogo de permisos y documentación exclusivamente.** Sin cambios de frontend, navegación, rutas, guards de `D-010`, código de `T01`/`T02`, `schema.prisma` ni migraciones. No se inicia `T04`–`T06`. **`T03` queda `PARCIALMENTE IMPLEMENTADA · PENDIENTE DE AUDITORÍA` — no `PASSED`**, porque `document.download` no quedó resuelta (bloqueada por falta de aprobación explícita de producto).
+
+- Implementa el contrato vinculante de `D-011`: `cfdi.read` concedido a Auditor y Supervisor, estrictamente de lectura; Contador y Auxiliar lo conservan; Estudiante sigue sin él.
+- `packages/database/prisma/permissions-catalog.ts` (nuevo) extrae el catálogo de `Permission`/`RolePermission` de `seed.ts` para hacerlo importable en pruebas sin conectar a PostgreSQL; `seed.ts` ahora importa de ese módulo. Sin cambios de `schema.prisma`, sin migración.
+- `document.download` **no se creó** — D-011 solo ordena evaluarla, no la aprueba; ninguna fuente canónica la aprueba explícitamente. Registrado como hallazgo `ALTO` pendiente de decisión de producto.
+- Sincronización documental: `docs/04_BUSINESS_RULES.md` (nueva `BR-PERM-004`, matriz canónica), `docs/08_API_DESIGN.md` (`API-0027`/`API-0028`), `docs/31_MASTER_SCREEN_MAP.md` (`PAGE-0019`/`PAGE-0020`), `docs/15_UX_FLOWS.md` (`UXF-0011` — eliminada la frase que excluía a Supervisor/Auditor, contradecía a D-011 directamente), `docs/16_WIREFRAMES_SPECIFICATION.md` (`WF-0015`/`WF-0016`).
+- Nueva prueba unitaria `packages/database/src/permissions-catalog.test.ts` (8 pruebas, `vitest`) sobre el catálogo real.
+- **Validación:** `vitest run src/permissions-catalog.test.ts` (paquete `@contaia/database`) 8/8 verdes · `tsc --noEmit` sin errores · `eslint` sin errores ni advertencias sobre los archivos modificados.
+- Detalle completo: [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) §19.
+
+## 2026-08-05 — Resolución de `document.download` y cierre de implementación de T03 (EWO-SEC-NAV-001)
+
+**Catálogo de permisos, corrección de `API-0028` y documentación exclusivamente.** Sin cambios de frontend, navegación, rutas, guards de `D-010`, código de `T01`/`T02`, `schema.prisma` ni migraciones. No se inicia `T04`–`T06`. **`T03` queda `IMPLEMENTADA · PENDIENTE DE AUDITORÍA` — no `PASSED`**, la certificación requiere auditoría independiente `READ ONLY` de Codex.
+
+- El responsable de producto aprueba `document.download` como clave independiente de descarga de binario, resolviendo el hallazgo `ALTO` que §19 había dejado pendiente: concedida a Administrador, Contador, Auxiliar, Supervisor y Auditor; Estudiante no la recibe; `isPlatformAdmin` no la recibe de forma implícita.
+- `packages/database/prisma/permissions-catalog.ts`: nueva entrada `document.download` (módulo `document`) agregada a `ROLE_PERMISSIONS.CONTADOR`/`.AUXILIAR`/`.SUPERVISOR`/`.AUDITOR`; Administrador la recibe vía el mapeo completo del catálogo. `seed.ts` sin cambios adicionales — ya la consumía desde §19.
+- `docs/08_API_DESIGN.md`: `API-0028` corregida para incluir a Administrador (hallazgo `BAJO` de §19, `RESOLVED`).
+- `docs/04_BUSINESS_RULES.md` `BR-PERM-004`: las dos filas de `document.download` pasan de "sin aprobar" a los cinco roles autorizados.
+- `packages/database/src/permissions-catalog.test.ts`: se retira la prueba que documentaba la ausencia de la clave y se agregan 5 pruebas nuevas (13 en total).
+- **Validación:** `vitest run src/permissions-catalog.test.ts` (paquete `@contaia/database`) 13/13 verdes · `tsc --noEmit` sin errores · `eslint` sin errores ni advertencias sobre los archivos modificados · `schema.prisma` sin cambios (confirmado por `git status`).
+- Detalle completo: [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) §20.
+
+## 2026-08-06 — Ratificación arquitectónica de `document.download` y cierre documental de T03 (EWO-SEC-NAV-001)
+
+**Documentación y pruebas exclusivamente.** Sin cambios de catálogo de permisos, `seed.ts`, `schema.prisma`, migraciones, frontend, rutas ni guards. `T03` sigue **`IMPLEMENTADA · PENDIENTE DE AUDITORÍA` — no `PASSED`**.
+
+- **Decisión técnica:** se ratifica la clave independiente `document.download` frente a las alternativas de no crearla nunca o integrarla en `document.read`. Es la única compatible con BR-PERM-001 (denegar por defecto), con el punto 10 del contrato vinculante de `D-011` y con la auditabilidad exigida por BR-SEC-004/BR-AUD-002; además evita una partición rompiente de permisos ya concedidos si en el futuro un rol debe consultar sin poder extraer. Sin cambios al catálogo: la implementación del 2026-08-05 se conserva íntegra.
+- **Ocho contradicciones residuales corregidas** — dos `ALTO`: `docs/15_UX_FLOWS.md` `UXF-0011` todavía afirmaba que la clave "sigue sin aprobar", y `docs/08_API_DESIGN.md` `API-0026` no exigía ninguna clave ("Cualquier Rol con Membresía"), justo la descarga sin permiso propio que `D-011` prohíbe. Cuatro `MEDIO`: columna **Permiso** ausente en `API-0023`/`0024`/`0025`, celda obsoleta en `BR-PERM-004`, roles incompletos en `PAGE-0021`/`0022`/`0023` y **Administrador omitido** de `PAGE-0019`/`0020` y `WF-0013`/`0015`/`0016` — la contradicción que la propia sección _Problema_ de `D-011` había nombrado y que `T03` corrigió en `docs/08` pero no en las pantallas. Dos `BAJO`: acciones de descarga sin clave en `WF-0012`/`WF-0016` y el vacío de granularidad de la matriz de `docs/11` §9.
+- `docs/04_BUSINESS_RULES.md` `BR-PERM-004`: la `Regla` prohíbe ahora de forma explícita derivar una capacidad de otra — ni `document.read` ni `cfdi.read` autorizan el binario.
+- `packages/database/src/permissions-catalog.test.ts`: de 13 a **22 pruebas**. Nueva prueba de sincronización que lee `BR-PERM-004` desde `docs/04` y la compara fila por fila contra el catálogo sembrado, más el invariante "quien descarga puede consultar". Divergir entre documentación y catálogo ahora rompe la suite.
+- **Validación:** `vitest run src/permissions-catalog.test.ts` 22/22 verdes · verificación **por mutación** de la prueba de sincronización (divergencia introducida a propósito ⇒ falla esperada; revertida ⇒ verde) · `tsc --noEmit` sin errores · `eslint` sin errores ni advertencias. Sin `seed` contra base real, sin `commit` ni `push`.
+- Detalle completo: [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) §21.
+
+## 2026-08-06 — Corrección de contradicciones documentales residuales de T03/D-011 (EWO-SEC-NAV-001)
+
+**Documentación exclusivamente.** Sin cambios de catálogo de permisos, `seed.ts`, `schema.prisma`, migraciones, código, frontend productivo, rutas de `T04` ni implementación de `API-0026`/`API-0027`/`API-0028`. `T03` sigue **`IMPLEMENTADA · PENDIENTE DE AUDITORÍA` — no `PASSED`**.
+
+- **Origen:** auditoría final independiente `READ ONLY` de `T03` ejecutada por otro agente (Antigravity-01) — [`EWO-SEC-NAV-001-T03_FINAL_AUDIT.md`](docs/engineering/audits/EWO-SEC-NAV-001-T03_FINAL_AUDIT.md). Confirmó el catálogo real, `seed.ts` y las 22 pruebas correctos, sin hallazgos `CRÍTICO`/`ALTO`; encontró un `MEDIO` (`T03-OBS-01`): el catálogo índice de `docs/16_WIREFRAMES_SPECIFICATION.md` §54 contradecía su propia prosa normativa (ya corregida en §21) para `WF-0012`/`0013`/`0015`/`0016` — reaparición del patrón "Administrador/Supervisor/Auditor omitidos" que `D-011` fue creada para eliminar. Veredicto: `REQUIERE CAMBIOS`, mecánico por ese único `MEDIO`.
+- **`docs/16_WIREFRAMES_SPECIFICATION.md` §54:** las cuatro filas corregidas para reflejar la prosa ya vigente y `BR-PERM-004`.
+- **`docs/engineering/EWO-005_BLOCK_E_ARCHITECTURE_ADDENDUM.md`:** matriz RBAC de §12 (2026-07-24, anterior a `D-011`) sincronizada — Supervisor y Auditor pasan a "Sí (D-011)" en `cfdi.read`, estrictamente lectura; nota de vigencia con referencia cruzada a `D-011`/`BR-PERM-004`. Búsqueda dirigida en el mismo archivo encontró y corrigió tres referencias adicionales a la matriz obsoleta (§3.1 línea 162, §15 criterios 28 y 34 — sección explícitamente "actualizada", no histórica) y un ítem del DoD de cierre que atribuía la protección de `API-0026` a `document.read` en vez de `document.download`. Arquitectura de concurrencia del worker (`D-007`, AD-1 a AD-12) sin cambio.
+- **`docs/engineering/EWO-005_IMPLEMENTATION_CHECKLIST.md`:** regla invariante #9 de §5 y la tarjeta `E5-S7-T02` corregidas al mismo criterio; `E5-S7-T02` conserva `Estado inicial: BLOCKED`, no se marca implementada. La tarjeta `E5-S1-T08` (ya `PASSED` el 2026-07-25) **no se reescribió** — se conserva íntegra como registro histórico de lo que se certificó en esa fecha bajo el criterio entonces vigente, con una nota de vigencia añadida que remite a `D-011` sin reabrir la tarjeta. La sección 4 "Estado real del repositorio" (fechada 2026-07-25) tampoco se tocó — es un snapshot histórico correcto para esa fecha.
+- **`AI_CONTEXT.md`:** corregida la afirmación de que el cierre de `T03` en §21 quedó "sin bloqueos abiertos", inexacta tras `T03-OBS-01`.
+- **Hallazgo no corregido, reportado:** `docs/engineering/EWO-005_DOCUMENTS_FISCAL_PLAN.md` (líneas 140, 198–207) sigue afirmando que Supervisor y Auditor no deben acceder a `API-0027`/`API-0028` — misma clase de defecto, pero ese archivo no está en el `ALLOWED_WRITE` de esta corrección; requiere una Work Order separada.
+- **Validación:** `vitest run src/permissions-catalog.test.ts` 22/22 verdes (sin cambios de catálogo) · `tsc --noEmit` sin errores · `git diff --check` sin advertencias de contenido. Sin `commit` ni `push`.
+- Detalle completo: [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) §22.
+
+## 2026-08-06 — Corrección del último residuo normativo de T03/D-011 en EWO-005 (EWO-SEC-NAV-001)
+
+**Documentación exclusivamente, un solo archivo.** Sin cambios de catálogo, `seed.ts`, `schema.prisma`, migraciones, código, frontend, rutas de `T04`, `E5-S3-T06`, `D-010`, `D-012` ni del contrato vinculante de `D-011`. `Addendum` y `Checklist` no tocados — ya corregidos por §22. `T03` sigue **`IMPLEMENTADA · PENDIENTE DE AUDITORÍA` — no `PASSED`**.
+
+- **Origen:** hallazgo abierto y reportado por §22 — `docs/engineering/EWO-005_DOCUMENTS_FISCAL_PLAN.md` seguía afirmando en secciones vigentes que Supervisor y Auditor no deben acceder a `API-0027`/`API-0028`, misma clase de defecto ya resuelta en `Addendum`/`Checklist`, pero ese archivo no estaba en el `ALLOWED_WRITE` de esa misión.
+- **§4.4 "Impacto sobre la guarda de RBAC" reescrita:** tabla de permisos ampliada a cuatro claves (se separa `document.download` de `document.read`, que antes incluía la descarga en su propia descripción — la misma equivalencia incorrecta que `D-011` punto 10 prohíbe); nota de vigencia con referencia cruzada a `D-011`/`BR-PERM-004`; los tres bullets de "Distinción crítica" corregidos, con `document.download`/`API-0026` como bullet propio.
+- Diagrama de flujo y fila 10 de la tabla de criterios de aceptación de EWO-005 (norma vigente, a diferencia de la fila 6, que sí lleva su propia marca de sustitución) corregidos al mismo criterio.
+- **Preservado sin alterar:** la nota histórica sobre la omisión original de Administrador (línea ~22), y la ruta de listado de `T04` (`/{companyId}/fiscal/cfdi`).
+- **Búsqueda global:** sin contradicciones vigentes nuevas en el resto del repositorio. Encontrado un residuo fuera de alcance: `.claude/worktrees/agent-a4b02bb46c9bc7841/` contiene copias divergentes de `Addendum`/`Checklist`/este plan/`CHANGELOG` con el razonamiento contrario (excluye a Supervisor/Auditor) — worktree aislado de otro agente, no tocado, reportado para decisión humana.
+- **Validación:** `vitest run src/permissions-catalog.test.ts` 22/22 verdes (sin cambio de catálogo) · `git diff --check` sin advertencias. Sin `commit` ni `push`.
+- Detalle completo: [`EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md`](docs/engineering/EWO-SEC-NAV-001_TENANT_ISOLATION_PLAN.md) §23.
+
 ## 2026-08-06 — Integración de E5-S3-T06 (extracción de encabezado CFDI 4.0, Sprint 3)
 
 **Código + documentación.** Sin cambios de `schema.prisma`, migraciones, frontend, worker ni módulos ajenos al extractor.
@@ -64,6 +208,14 @@ Vigente — repositorio activo del historial detallado del proyecto.
 - **Nota de entorno:** el `checkout` local convirtió parte del archivo a `CRLF` por `core.autocrlf=true` (el objeto Git integrado es `LF` puro, verificado byte a byte); se corrigió únicamente la copia en disco de los dos archivos de esta tarea para que coincida con el commit — sin tocar configuración de Git ni ningún otro archivo del árbol.
 - `E5-S3-T06` pasa a **`IMPLEMENTADA · PENDIENTE DE AUDITORÍA FINAL`** — no `PASSED`. Pendiente auditoría final independiente `READ ONLY` de Codex. `E5-S3-T07`–`T12` siguen `BLOCKED`; Sprint 3 continúa `IN_PROGRESS`, no se marca completado.
 - Sin `push`. Detalle completo: [`EWO-005_IMPLEMENTATION_CHECKLIST.md`](docs/engineering/EWO-005_IMPLEMENTATION_CHECKLIST.md) sección E5-S3-T06.
+
+## 2026-07-31 — AI OS inicial para incorporación de colaboradores e IA
+
+**Solo documentación.** Sin cambios de código, `schema.prisma`, migraciones ni pruebas.
+
+- Se crea `docs/AI_OS/` con tres documentos iniciales: [`README.md`](docs/AI_OS/README.md) (índice y límites de autoridad), [`00_AI_START_HERE.md`](docs/AI_OS/00_AI_START_HERE.md) (incorporación segura y flujo de trabajo) y [`01_PROJECT_CONTEXT.md`](docs/AI_OS/01_PROJECT_CONTEXT.md) (contexto estable de producto y arquitectura).
+- El AI OS se define como capa de navegación y contexto, no como una nueva fuente de estado, decisión, riesgo o protocolo. `AI_CONTEXT.md`, `brain/`, `AI_PLAYBOOK.md`, `DOCUMENTATION_STYLE_GUIDE.md` y los checklists de EWO conservan sus responsabilidades vigentes.
+- La estructura futura queda documentada como hoja de ruta no materializada; no se crearon archivos vacíos ni se alteraron reglas de negocio, decisiones arquitectónicas o estado de EWO.
 
 ## 2026-07-25 — Decisión arquitectónica D-007 (EWO-005 Bloque E)
 
