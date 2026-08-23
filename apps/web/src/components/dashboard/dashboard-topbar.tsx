@@ -1,5 +1,5 @@
 import { AssistantAvatar } from '@/components/brand/assistant-avatar';
-import { DASHBOARD_COLORS } from '@/lib/dashboard-theme';
+import { DASHBOARD_COLORS, DASHBOARD_HOVER_INTERACTIVE } from '@/lib/dashboard-theme';
 
 interface DashboardTopbarProps {
   readonly companyName: string;
@@ -32,8 +32,8 @@ export function DashboardTopbar({
 }: DashboardTopbarProps): React.JSX.Element {
   return (
     <header
-      className="flex h-16 shrink-0 items-center gap-3 border-b bg-white px-5"
-      style={{ borderColor: DASHBOARD_COLORS.cardBorder }}
+      className="flex h-16 shrink-0 items-center gap-3 border-b px-5"
+      style={{ borderColor: DASHBOARD_COLORS.cardBorder, backgroundColor: DASHBOARD_COLORS.cardBg }}
     >
       <div
         className="flex min-w-0 items-center gap-2 rounded-lg border px-3 py-1.5"
@@ -49,7 +49,10 @@ export function DashboardTopbar({
         >
           {companyInitials}
         </span>
-        <span className="truncate text-[13px] font-semibold" style={{ color: '#344054' }}>
+        <span
+          className="truncate text-[13px] font-semibold"
+          style={{ color: DASHBOARD_COLORS.headingText }}
+        >
           {companyName}
         </span>
       </div>
@@ -90,8 +93,7 @@ export function DashboardTopbar({
           <button
             type="button"
             onClick={onSwitchCompany}
-            className="hidden whitespace-nowrap text-[12.5px] font-medium sm:inline-flex"
-            style={{ color: DASHBOARD_COLORS.mutedText }}
+            className={`hover:text-action hidden whitespace-nowrap text-[12.5px] font-medium text-[#9AA3B2] sm:inline-flex ${DASHBOARD_HOVER_INTERACTIVE}`}
           >
             {switchLabel}
           </button>
@@ -123,8 +125,7 @@ export function DashboardTopbar({
             type="button"
             onClick={onLogout}
             disabled={isLoggingOut}
-            className="whitespace-nowrap text-[12.5px] font-medium"
-            style={{ color: DASHBOARD_COLORS.mutedText }}
+            className={`hover:text-action whitespace-nowrap text-[12.5px] font-medium text-[#9AA3B2] disabled:opacity-60 ${DASHBOARD_HOVER_INTERACTIVE}`}
           >
             Salir
           </button>

@@ -11,7 +11,7 @@ import {
   type InvoiceDocType,
   type InvoiceStatus,
 } from '@/lib/dashboard-mock-data';
-import { DASHBOARD_COLORS } from '@/lib/dashboard-theme';
+import { DASHBOARD_COLORS, DASHBOARD_HOVER_INTERACTIVE } from '@/lib/dashboard-theme';
 
 type Tab = 'Facturas' | 'Recibos' | 'Todas';
 
@@ -39,7 +39,11 @@ export function InvoicesTable({ invoices }: { invoices: readonly Invoice[] }): R
   return (
     <div
       className="flex flex-col gap-3 rounded-xl border p-4"
-      style={{ backgroundColor: DASHBOARD_COLORS.cardBg, borderColor: DASHBOARD_COLORS.cardBorder }}
+      style={{
+        backgroundColor: DASHBOARD_COLORS.cardBg,
+        borderColor: DASHBOARD_COLORS.cardBorder,
+        boxShadow: DASHBOARD_COLORS.cardShadow,
+      }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1" role="tablist" aria-label="Filtrar documentos">
@@ -52,14 +56,16 @@ export function InvoicesTable({ invoices }: { invoices: readonly Invoice[] }): R
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab)}
-                className="rounded-md px-3 py-1.5 text-[12.5px] font-semibold"
+                className={`rounded-md px-3 py-1.5 text-[12.5px] font-semibold ${DASHBOARD_HOVER_INTERACTIVE} ${
+                  isActive ? '' : 'hover:bg-action/10 hover:text-action text-[#9AA3B2]'
+                }`}
                 style={
                   isActive
                     ? {
                         backgroundColor: DASHBOARD_COLORS.accentTint,
                         color: DASHBOARD_COLORS.accent,
                       }
-                    : { color: DASHBOARD_COLORS.mutedText }
+                    : undefined
                 }
               >
                 {tab}

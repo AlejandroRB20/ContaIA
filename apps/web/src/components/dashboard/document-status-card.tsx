@@ -15,7 +15,11 @@ export function DocumentStatusCard({ status }: { status: DocumentStatus }): Reac
   return (
     <div
       className="flex flex-col gap-3 rounded-xl border p-4"
-      style={{ backgroundColor: DASHBOARD_COLORS.cardBg, borderColor: DASHBOARD_COLORS.cardBorder }}
+      style={{
+        backgroundColor: DASHBOARD_COLORS.cardBg,
+        borderColor: DASHBOARD_COLORS.cardBorder,
+        boxShadow: DASHBOARD_COLORS.cardShadow,
+      }}
     >
       <span className="text-[13px] font-bold" style={{ color: DASHBOARD_COLORS.headingText }}>
         Estado documental

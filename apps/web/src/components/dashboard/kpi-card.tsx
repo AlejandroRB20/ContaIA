@@ -2,17 +2,23 @@ import type { DashboardKpi } from '@/lib/dashboard-mock-data';
 import { DASHBOARD_COLORS } from '@/lib/dashboard-theme';
 
 export function KpiCard({ kpi }: { kpi: DashboardKpi }): React.JSX.Element {
-  const deltaColor = kpi.deltaTone === 'up' ? DASHBOARD_COLORS.success : DASHBOARD_COLORS.danger;
+  const isUp = kpi.deltaTone === 'up';
+  const deltaColor = isUp ? DASHBOARD_COLORS.success : DASHBOARD_COLORS.danger;
+  const deltaTint = isUp ? DASHBOARD_COLORS.successTint : DASHBOARD_COLORS.dangerTint;
 
   return (
     <div
-      className="flex flex-col gap-1 rounded-xl border p-4"
-      style={{ backgroundColor: DASHBOARD_COLORS.cardBg, borderColor: DASHBOARD_COLORS.cardBorder }}
+      className="flex flex-col gap-2.5 rounded-xl border p-4"
+      style={{
+        backgroundColor: DASHBOARD_COLORS.cardBg,
+        borderColor: DASHBOARD_COLORS.cardBorder,
+        boxShadow: DASHBOARD_COLORS.cardShadow,
+      }}
     >
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1.5">
         <span
-          className="text-xs font-semibold"
-          style={{ color: DASHBOARD_COLORS.mutedText, fontSize: '12.5px' }}
+          className="text-[11px] font-semibold uppercase"
+          style={{ color: DASHBOARD_COLORS.mutedText, letterSpacing: '0.04em' }}
         >
           {kpi.label}
         </span>
@@ -29,17 +35,22 @@ export function KpiCard({ kpi }: { kpi: DashboardKpi }): React.JSX.Element {
       </div>
       <span
         className="font-extrabold tabular-nums"
-        style={{ color: DASHBOARD_COLORS.headingText, fontSize: '18px' }}
+        style={{ color: DASHBOARD_COLORS.headingText, fontSize: '22px', letterSpacing: '-0.01em' }}
       >
         {kpi.value}
       </span>
       {kpi.delta ? (
-        <span className="text-[11.5px] font-bold" style={{ color: deltaColor }}>
-          {kpi.delta}{' '}
-          <span className="font-normal" style={{ color: DASHBOARD_COLORS.fadedText }}>
+        <div className="flex items-center gap-1.5">
+          <span
+            className="rounded-full px-1.5 py-0.5 text-[11px] font-bold"
+            style={{ backgroundColor: deltaTint, color: deltaColor }}
+          >
+            {kpi.delta}
+          </span>
+          <span className="text-[11px]" style={{ color: DASHBOARD_COLORS.fadedText }}>
             {kpi.deltaCaption ?? 'vs. mes anterior'}
           </span>
-        </span>
+        </div>
       ) : null}
     </div>
   );
