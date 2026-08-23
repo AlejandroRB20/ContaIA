@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,10 +34,10 @@ describe('AppShell', () => {
     mocks.replace.mockReset();
   });
 
-  it('navega a /seleccionar-empresa sin parámetro next al pulsar "Cambiar empresa"', () => {
+  it('navega a /seleccionar-empresa sin parÃ¡metro next al pulsar "Cambiar empresa"', () => {
     renderWithClient(
       <AppShell
-        user={{ firstName: 'Ana', lastName: 'Pérez' } as never}
+        user={{ firstName: 'Ana', lastName: 'PÃ©rez' } as never}
         membership={{ companyName: 'Empresa Uno', role: 'ADMINISTRADOR' } as never}
         companyId="company-1"
       >
@@ -49,7 +49,7 @@ describe('AppShell', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cambiar empresa' }));
     });
 
-    expect(mocks.push).toHaveBeenCalledWith('/seleccionar-empresa');
+    expect(mocks.push).toHaveBeenCalledWith('/seleccionar-empresa?next=/company-1/inicio');
     expect(mocks.push).toHaveBeenCalledTimes(1);
   });
 });

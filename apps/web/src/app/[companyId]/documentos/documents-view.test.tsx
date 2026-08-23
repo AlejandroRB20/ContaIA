@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,36 +85,45 @@ describe('DocumentsView', () => {
 
   describe('Manejo de errores (resolveUploadError)', () => {
     it('maneja AUTHORIZATION_ERROR', () => {
-      const error = new ApiError({
-        code: 'AUTHORIZATION_ERROR',
-        message: 'x',
-        correlationId: '1',
-        retryable: false,
-      });
+      const error = new ApiError(
+        {
+          code: 'AUTHORIZATION_ERROR',
+          message: 'x',
+          correlationId: '1',
+          retryable: false,
+        },
+        403,
+      );
       expect(resolveUploadError(error)).toBe(
         'No tienes permiso para subir documentos en esta empresa.',
       );
     });
 
     it('maneja UNAUTHORIZED (401)', () => {
-      const error = new ApiError({
-        code: 'UNAUTHORIZED',
-        message: 'x',
-        correlationId: '1',
-        retryable: false,
-      });
+      const error = new ApiError(
+        {
+          code: 'UNAUTHORIZED',
+          message: 'x',
+          correlationId: '1',
+          retryable: false,
+        },
+        401,
+      );
       expect(resolveUploadError(error)).toBe(
         'Tu sesión ha expirado. Recarga la página e inicia sesión nuevamente.',
       );
     });
 
     it('maneja FORBIDDEN (403)', () => {
-      const error = new ApiError({
-        code: 'FORBIDDEN',
-        message: 'x',
-        correlationId: '1',
-        retryable: false,
-      });
+      const error = new ApiError(
+        {
+          code: 'FORBIDDEN',
+          message: 'x',
+          correlationId: '1',
+          retryable: false,
+        },
+        403,
+      );
       expect(resolveUploadError(error)).toBe(
         'No tienes permiso para subir documentos en esta empresa.',
       );
