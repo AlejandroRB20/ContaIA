@@ -1,4 +1,4 @@
-import { AssistantAvatar } from '@/components/brand/assistant-avatar';
+import { AiChatWidget } from '@/components/dashboard/ai-chat-widget';
 import { DASHBOARD_COLORS, DASHBOARD_HOVER_INTERACTIVE } from '@/lib/dashboard-theme';
 
 interface DashboardTopbarProps {
@@ -77,17 +77,7 @@ export function DashboardTopbar({
       </div>
 
       <div className="ml-auto flex items-center gap-3">
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          title="Asistente ContaIA — próximamente"
-          className="hidden cursor-not-allowed items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold opacity-80 sm:inline-flex"
-          style={{ backgroundColor: DASHBOARD_COLORS.accentTint, color: DASHBOARD_COLORS.accent }}
-        >
-          <AssistantAvatar size={20} />
-          Preguntar a ContaIA
-        </button>
+        <AiChatWidget />
 
         {onSwitchCompany ? (
           <button

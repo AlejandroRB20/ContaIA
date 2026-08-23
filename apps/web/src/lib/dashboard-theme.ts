@@ -52,3 +52,17 @@ export const DASHBOARD_COLORS = {
  * sola declaracion, sin arrastrar propiedades de layout costosas.
  */
 export const DASHBOARD_HOVER_INTERACTIVE = 'transition duration-200 ease-out hover:scale-105';
+
+/**
+ * Paleta categórica para `category-breakdown-card.tsx` (dona de gastos/
+ * ingresos) — cinco tonos deliberadamente distintos de los colores
+ * semánticos (éxito/advertencia/error/marca) para no insinuar que un
+ * segmento del gráfico es un estado fiscal. Plana, sin degradado.
+ */
+export const DASHBOARD_CATEGORY_COLORS: readonly string[] = [
+  '#2F6FED',
+  '#3DBFA8',
+  '#E0A23D',
+  '#9B8AE6',
+  '#6B7685',
+];
