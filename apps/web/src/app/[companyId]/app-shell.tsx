@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { DashboardShell } from '@/components/dashboard/dashboard-shell';
 import type { DashboardNavGroup } from '@/components/dashboard/dashboard-sidebar';
 import { useLogout } from '@/hooks/use-logout';
+import { DASHBOARD_COLORS } from '@/lib/dashboard-theme';
 import { useSessionStore } from '@/store/use-session-store';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -174,7 +175,7 @@ export function AppShell({
           <span className="text-[12.5px] font-semibold text-white">
             {user.firstName} {user.lastName}
           </span>
-          <span className="text-[11px]" style={{ color: '#7C8AB0' }}>
+          <span className="text-[11px]" style={{ color: DASHBOARD_COLORS.sidebarTextMuted }}>
             {displayName}
           </span>
         </div>

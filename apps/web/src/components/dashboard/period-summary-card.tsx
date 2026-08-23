@@ -18,7 +18,11 @@ export function PeriodSummaryCard({ summary }: { summary: PeriodSummary }): Reac
   return (
     <div
       className="flex flex-col gap-3 rounded-xl border p-4"
-      style={{ backgroundColor: DASHBOARD_COLORS.cardBg, borderColor: DASHBOARD_COLORS.cardBorder }}
+      style={{
+        backgroundColor: DASHBOARD_COLORS.cardBg,
+        borderColor: DASHBOARD_COLORS.cardBorder,
+        boxShadow: DASHBOARD_COLORS.cardShadow,
+      }}
     >
       <div className="flex items-center justify-between">
         <span

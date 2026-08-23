@@ -11,6 +11,7 @@ import {
   MOCK_DEMO_COMPANY_NAME,
   MOCK_DEMO_USER,
 } from '@/lib/dashboard-mock-data';
+import { DASHBOARD_COLORS } from '@/lib/dashboard-theme';
 
 export const metadata: Metadata = {
   title: 'ContaIA — Vista previa del panel',
@@ -57,7 +58,7 @@ export default function DemoDashboardPage(): React.JSX.Element {
         sidebarFooter={
           <div className="flex flex-col gap-0.5">
             <span className="text-[12.5px] font-semibold text-white">{MOCK_DEMO_USER.nombre}</span>
-            <span className="text-[11px]" style={{ color: '#7C8AB0' }}>
+            <span className="text-[11px]" style={{ color: DASHBOARD_COLORS.sidebarTextMuted }}>
               {MOCK_DEMO_COMPANY_NAME}
             </span>
           </div>

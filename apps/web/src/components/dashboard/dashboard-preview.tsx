@@ -99,10 +99,11 @@ export function DashboardPreview({
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div
-          className="flex flex-col gap-2 rounded-xl border p-4 xl:col-span-2"
+          className="flex flex-col gap-3 rounded-xl border p-5 xl:col-span-2"
           style={{
             backgroundColor: DASHBOARD_COLORS.cardBg,
             borderColor: DASHBOARD_COLORS.cardBorder,
+            boxShadow: DASHBOARD_COLORS.cardShadowElevated,
           }}
         >
           <h2 className="text-[13px] font-bold" style={{ color: DASHBOARD_COLORS.headingText }}>
