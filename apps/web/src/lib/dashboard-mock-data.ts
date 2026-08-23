@@ -308,14 +308,39 @@ export const MOCK_PERSONA_FISICA_COMPANY_NAME = 'Mi contabilidad personal';
 /** Nombre mock del visitante de `/persona-fisica/inicio` — ruta publica, sin sesion real. */
 export const MOCK_PERSONA_FISICA_USER_NAME = { firstName: 'Usuario', lastName: 'Demo' } as const;
 
-export const MOCK_ASSISTANT_GREETING =
-  '¡Hola María! Soy tu asistente de ContaIA. ¿En qué puedo ayudarte hoy?';
+/**
+ * Desglose por categoría/cliente (2026-08-23, alcance solo-frontend
+ * autorizado) — `CategoryBreakdownCard`. Sin categorización real detrás:
+ * cada monto es un literal de demostración, no un cálculo agregado.
+ */
+export interface CategoryBreakdownItem {
+  readonly id: string;
+  readonly label: string;
+  readonly amount: number;
+}
 
-export const MOCK_ASSISTANT_SUGGESTIONS: readonly string[] = [
-  'Resume mis finanzas del mes',
-  '¿Qué facturas vencen pronto?',
-  'Explica mi flujo de caja',
+export const MOCK_EXPENSE_BREAKDOWN_PERSONA_FISICA: readonly CategoryBreakdownItem[] = [
+  { id: 'renta', label: 'Renta', amount: 12000 },
+  { id: 'servicios', label: 'Servicios', amount: 3200 },
+  { id: 'alimentacion', label: 'Alimentación', amount: 5400 },
+  { id: 'transporte', label: 'Transporte', amount: 2100 },
+  { id: 'otros', label: 'Otros', amount: 1800 },
 ];
+
+export const MOCK_INCOME_BREAKDOWN_PERSONA_MORAL: readonly CategoryBreakdownItem[] = [
+  { id: 'grupo-meridian', label: 'Grupo Meridian', amount: 48200 },
+  { id: 'comercial-aurora', label: 'Comercial Aurora', amount: 31500 },
+  { id: 'distribuidora-solvex', label: 'Distribuidora Solvex', amount: 22750 },
+  { id: 'textiles-norte', label: 'Textiles del Norte', amount: 18900 },
+  { id: 'otros-clientes', label: 'Otros clientes', amount: 12300 },
+];
+
+/** Widget de chat mock (`ai-chat-widget.tsx`) — sin backend de IA real todavía. */
+export const MOCK_CHAT_ASSISTANT_GREETING =
+  'Hola, soy tu asistente de ContaIA. ¿En qué puedo ayudarte hoy?';
+
+export const MOCK_CHAT_ASSISTANT_REPLY =
+  'Esta función estará disponible próximamente con IA real conectada a tus datos.';
 
 export interface MockUser {
   readonly nombre: string;

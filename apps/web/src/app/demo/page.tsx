@@ -1,12 +1,9 @@
 import type { Metadata } from 'next';
 
-import { AssistantPanel } from '@/components/dashboard/assistant-panel';
 import { DashboardPreview } from '@/components/dashboard/dashboard-preview';
 import { DashboardShell } from '@/components/dashboard/dashboard-shell';
 import type { DashboardNavGroup } from '@/components/dashboard/dashboard-sidebar';
 import {
-  MOCK_ASSISTANT_GREETING,
-  MOCK_ASSISTANT_SUGGESTIONS,
   MOCK_DEMO_COMPANY_INITIALS,
   MOCK_DEMO_COMPANY_NAME,
   MOCK_DEMO_USER,
@@ -47,32 +44,23 @@ const NAV_GROUPS: readonly DashboardNavGroup[] = [
  */
 export default function DemoDashboardPage(): React.JSX.Element {
   return (
-    <div className="relative">
-      <DashboardShell
-        navGroups={NAV_GROUPS}
-        companyName={MOCK_DEMO_COMPANY_NAME}
-        companyInitials={MOCK_DEMO_COMPANY_INITIALS}
-        userName={MOCK_DEMO_USER.nombre}
-        userRole={MOCK_DEMO_USER.rol}
-        userInitials={MOCK_DEMO_USER.iniciales}
-        sidebarFooter={
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[12.5px] font-semibold text-white">{MOCK_DEMO_USER.nombre}</span>
-            <span className="text-[11px]" style={{ color: DASHBOARD_COLORS.sidebarTextMuted }}>
-              {MOCK_DEMO_COMPANY_NAME}
-            </span>
-          </div>
-        }
-      >
-        <DashboardPreview companyName={MOCK_DEMO_COMPANY_NAME} />
-      </DashboardShell>
-
-      <div className="fixed bottom-5 right-5 z-30 hidden lg:block">
-        <AssistantPanel
-          greeting={MOCK_ASSISTANT_GREETING}
-          suggestions={MOCK_ASSISTANT_SUGGESTIONS}
-        />
-      </div>
-    </div>
+    <DashboardShell
+      navGroups={NAV_GROUPS}
+      companyName={MOCK_DEMO_COMPANY_NAME}
+      companyInitials={MOCK_DEMO_COMPANY_INITIALS}
+      userName={MOCK_DEMO_USER.nombre}
+      userRole={MOCK_DEMO_USER.rol}
+      userInitials={MOCK_DEMO_USER.iniciales}
+      sidebarFooter={
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[12.5px] font-semibold text-white">{MOCK_DEMO_USER.nombre}</span>
+          <span className="text-[11px]" style={{ color: DASHBOARD_COLORS.sidebarTextMuted }}>
+            {MOCK_DEMO_COMPANY_NAME}
+          </span>
+        </div>
+      }
+    >
+      <DashboardPreview companyName={MOCK_DEMO_COMPANY_NAME} />
+    </DashboardShell>
   );
 }

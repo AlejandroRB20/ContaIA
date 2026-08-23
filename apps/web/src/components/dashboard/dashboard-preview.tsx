@@ -1,5 +1,6 @@
 import { AiInsightsCard } from '@/components/dashboard/ai-insights-card';
 import { AttentionCard } from '@/components/dashboard/attention-card';
+import { CategoryBreakdownCard } from '@/components/dashboard/category-breakdown-card';
 import { DocumentStatusCard } from '@/components/dashboard/document-status-card';
 import { FinanceChart } from '@/components/dashboard/finance-chart';
 import { InvoicesTable } from '@/components/dashboard/invoices-table';
@@ -15,8 +16,10 @@ import {
   MOCK_DASHBOARD_KPIS_PERSONA_FISICA,
   MOCK_DATE_RANGE_LABEL,
   MOCK_DOCUMENT_STATUS,
+  MOCK_EXPENSE_BREAKDOWN_PERSONA_FISICA,
   MOCK_FINANCE_CHART,
   MOCK_FINANCE_CHART_PERSONA_FISICA,
+  MOCK_INCOME_BREAKDOWN_PERSONA_MORAL,
   MOCK_INVOICES,
   MOCK_PERIOD_LABEL,
   MOCK_PERIOD_SUMMARY,
@@ -118,6 +121,20 @@ export function DashboardPreview({
           <PeriodSummaryCard summary={MOCK_PERIOD_SUMMARY} />
         )}
       </div>
+
+      {isPersonaFisica ? (
+        <CategoryBreakdownCard
+          title="Gastos por categoría"
+          totalLabel="Total del periodo"
+          items={MOCK_EXPENSE_BREAKDOWN_PERSONA_FISICA}
+        />
+      ) : (
+        <CategoryBreakdownCard
+          title="Ingresos por cliente"
+          totalLabel="Total del periodo"
+          items={MOCK_INCOME_BREAKDOWN_PERSONA_MORAL}
+        />
+      )}
 
       {isPersonaFisica ? null : (
         <>
