@@ -15,6 +15,7 @@ interface DashboardShellProps {
   readonly onLogout?: () => void;
   readonly isLoggingOut?: boolean;
   readonly onSwitchCompany?: () => void;
+  readonly switchLabel?: string;
   readonly children: ReactNode;
 }
 
@@ -35,6 +36,7 @@ export function DashboardShell({
   onLogout,
   isLoggingOut,
   onSwitchCompany,
+  switchLabel,
   children,
 }: DashboardShellProps): React.JSX.Element {
   return (
@@ -50,6 +52,7 @@ export function DashboardShell({
           onLogout={onLogout}
           isLoggingOut={isLoggingOut}
           onSwitchCompany={onSwitchCompany}
+          switchLabel={switchLabel}
         />
         <main className="flex-1 overflow-auto p-6">{children}</main>
       </div>

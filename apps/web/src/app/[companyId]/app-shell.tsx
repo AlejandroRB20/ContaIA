@@ -25,10 +25,14 @@ function initialsOf(name: string): string {
   return letters.join('') || '—';
 }
 
+export type AppShellContextType = 'persona_moral' | 'persona_fisica';
+
 interface AppShellProps {
   user: UserProfile;
-  membership: MembershipSummary;
-  companyId: string;
+  /** Contexto de trabajo activo — 'persona_fisica' no requiere `membership`/`companyId` (ruta demo/mock). */
+  contextType?: AppShellContextType;
+  membership?: MembershipSummary;
+  companyId?: string;
   children: ReactNode;
 }
 
@@ -42,9 +46,16 @@ interface AppShellProps {
  * muestran sin `href` — visibles pero no navegables, para no presentar
  * funcionalidad falsa como real. Documentos sí tiene ruta real y se
  * muestra solo si el usuario tiene `document.read`.
+ *
+ * Contexto Persona Física (2026-08-22, alcance solo-frontend autorizado):
+ * `contextType="persona_fisica"` cambia la navegación a un subconjunto fijo
+ * (Inicio, Documentos, Mi Declaración/Régimen Fiscal, Configuración) y no
+ * depende de `membership` ni de permisos reales — es una ruta 100% mock
+ * (`/persona-fisica/inicio`), sin Membership ni companyId real.
  */
 export function AppShell({
   user,
+  contextType = 'persona_moral',
   membership,
   companyId,
   children,
@@ -54,53 +65,75 @@ export function AppShell({
   const queryClient = useQueryClient();
   const permissions = useSessionStore((state) => state.permissions);
   const logout = useLogout();
+  const isPersonaFisica = contextType === 'persona_fisica';
 
-  const inicioHref = `/${companyId}/inicio`;
+  const inicioHref = isPersonaFisica ? '/persona-fisica/inicio' : `/${companyId}/inicio`;
   const documentosHref = `/${companyId}/documentos`;
   const canReadCompanies = permissions.includes('company.read');
   const canReadDocuments = permissions.includes('document.read');
 
-  const navGroups: DashboardNavGroup[] = [
-    {
-      title: 'Principal',
-      items: [
-        { id: 'inicio', label: 'Inicio', href: inicioHref, active: pathname === inicioHref },
-        { id: 'contabilidad', label: 'Contabilidad' },
-        canReadDocuments
-          ? {
-              id: 'documentos',
-              label: 'Documentos',
-              href: documentosHref,
-              active: pathname.startsWith(documentosHref),
-            }
-          : { id: 'documentos', label: 'Documentos' },
-        ...(canReadCompanies
-          ? [
-              {
-                id: 'empresas',
-                label: 'Empresas',
-                href: '/empresas',
-                active: pathname.startsWith('/empresas'),
-              },
-            ]
-          : []),
-      ],
-    },
-    {
-      title: 'Inteligencia artificial',
-      items: [{ id: 'asistente', label: 'Asistente IA' }],
-    },
-    {
-      items: [
+  const navGroups: DashboardNavGroup[] = isPersonaFisica
+    ? [
         {
-          id: 'configuracion',
-          label: 'Configuración',
-          href: '/configuracion/personal',
-          active: pathname.startsWith('/configuracion'),
+          title: 'Principal',
+          items: [
+            { id: 'inicio', label: 'Inicio', href: inicioHref, active: pathname === inicioHref },
+            { id: 'documentos', label: 'Documentos' },
+            { id: 'declaracion', label: 'Mi Declaración / Régimen Fiscal' },
+          ],
         },
-      ],
-    },
-  ];
+        {
+          items: [
+            {
+              id: 'configuracion',
+              label: 'Configuración',
+              href: '/configuracion/personal',
+              active: pathname.startsWith('/configuracion'),
+            },
+          ],
+        },
+      ]
+    : [
+        {
+          title: 'Principal',
+          items: [
+            { id: 'inicio', label: 'Inicio', href: inicioHref, active: pathname === inicioHref },
+            { id: 'contabilidad', label: 'Contabilidad' },
+            canReadDocuments
+              ? {
+                  id: 'documentos',
+                  label: 'Documentos',
+                  href: documentosHref,
+                  active: pathname.startsWith(documentosHref),
+                }
+              : { id: 'documentos', label: 'Documentos' },
+            ...(canReadCompanies
+              ? [
+                  {
+                    id: 'empresas',
+                    label: 'Empresas',
+                    href: '/empresas',
+                    active: pathname.startsWith('/empresas'),
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          title: 'Inteligencia artificial',
+          items: [{ id: 'asistente', label: 'Asistente IA' }],
+        },
+        {
+          items: [
+            {
+              id: 'configuracion',
+              label: 'Configuración',
+              href: '/configuracion/personal',
+              active: pathname.startsWith('/configuracion'),
+            },
+          ],
+        },
+      ];
 
   function handleSwitchCompany() {
     router.push(`/seleccionar-empresa?next=${inicioHref}`);
@@ -115,24 +148,33 @@ export function AppShell({
     });
   }
 
+  const displayName = isPersonaFisica
+    ? 'Mi contabilidad personal'
+    : (membership?.companyName ?? '');
+  const displayInitials = isPersonaFisica ? 'PF' : initialsOf(membership?.companyName ?? '');
+  const displayRole = isPersonaFisica
+    ? 'Persona física'
+    : (ROLE_LABELS[membership?.role ?? ''] ?? membership?.role ?? '');
+
   return (
     <DashboardShell
       navGroups={navGroups}
-      companyName={membership.companyName}
-      companyInitials={initialsOf(membership.companyName)}
+      companyName={displayName}
+      companyInitials={displayInitials}
       userName={`${user.firstName} ${user.lastName}`}
-      userRole={ROLE_LABELS[membership.role] ?? membership.role}
+      userRole={displayRole}
       userInitials={initialsOf(`${user.firstName} ${user.lastName}`)}
       onLogout={handleLogout}
       isLoggingOut={logout.isPending}
       onSwitchCompany={handleSwitchCompany}
+      switchLabel={isPersonaFisica ? 'Cambiar' : 'Cambiar empresa'}
       sidebarFooter={
         <div className="flex flex-col gap-0.5">
           <span className="text-[12.5px] font-semibold text-white">
             {user.firstName} {user.lastName}
           </span>
           <span className="text-[11px]" style={{ color: '#7C8AB0' }}>
-            {membership.companyName}
+            {displayName}
           </span>
         </div>
       }

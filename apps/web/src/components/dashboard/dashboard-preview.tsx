@@ -8,23 +8,29 @@ import { PeriodSummaryCard } from '@/components/dashboard/period-summary-card';
 import { QuickActions } from '@/components/dashboard/quick-actions';
 import { RecentActivityCard } from '@/components/dashboard/recent-activity-card';
 import {
+  type DashboardContextType,
   MOCK_AI_INSIGHTS,
   MOCK_ATTENTION_ITEMS,
   MOCK_DASHBOARD_KPIS,
+  MOCK_DASHBOARD_KPIS_PERSONA_FISICA,
   MOCK_DATE_RANGE_LABEL,
   MOCK_DOCUMENT_STATUS,
   MOCK_FINANCE_CHART,
+  MOCK_FINANCE_CHART_PERSONA_FISICA,
   MOCK_INVOICES,
   MOCK_PERIOD_LABEL,
   MOCK_PERIOD_SUMMARY,
   MOCK_QUICK_ACTIONS,
   MOCK_RECENT_ACTIVITY,
+  MOCK_RECENT_ACTIVITY_PERSONA_FISICA,
 } from '@/lib/dashboard-mock-data';
 import { DASHBOARD_COLORS } from '@/lib/dashboard-theme';
 
 interface DashboardPreviewProps {
   readonly companyName: string;
   readonly periodLabel?: string;
+  /** Contexto de trabajo activo — 'persona_fisica' recorta el panel a KPIs + gráfica + actividad. */
+  readonly contextType?: DashboardContextType;
 }
 
 /**
@@ -38,7 +44,13 @@ interface DashboardPreviewProps {
 export function DashboardPreview({
   companyName,
   periodLabel = MOCK_PERIOD_LABEL,
+  contextType = 'persona_moral',
 }: DashboardPreviewProps): React.JSX.Element {
+  const isPersonaFisica = contextType === 'persona_fisica';
+  const kpis = isPersonaFisica ? MOCK_DASHBOARD_KPIS_PERSONA_FISICA : MOCK_DASHBOARD_KPIS;
+  const chartData = isPersonaFisica ? MOCK_FINANCE_CHART_PERSONA_FISICA : MOCK_FINANCE_CHART;
+  const activity = isPersonaFisica ? MOCK_RECENT_ACTIVITY_PERSONA_FISICA : MOCK_RECENT_ACTIVITY;
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -74,13 +86,13 @@ export function DashboardPreview({
       </div>
 
       <p className="text-xs" style={{ color: DASHBOARD_COLORS.fadedText }}>
-        Los indicadores, la gráfica, las facturas y la actividad de este panel son datos de
-        demostración — se conectarán a información real cuando el contrato de API correspondiente
-        esté disponible.
+        {isPersonaFisica
+          ? 'Los indicadores, la gráfica y la actividad de este panel son datos de demostración — no sustituyen el cálculo oficial del SAT ni se persisten todavía.'
+          : 'Los indicadores, la gráfica, las facturas y la actividad de este panel son datos de demostración — se conectarán a información real cuando el contrato de API correspondiente esté disponible.'}
       </p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {MOCK_DASHBOARD_KPIS.map((kpi) => (
+        {kpis.map((kpi) => (
           <KpiCard key={kpi.id} kpi={kpi} />
         ))}
       </div>
@@ -96,29 +108,37 @@ export function DashboardPreview({
           <h2 className="text-[13px] font-bold" style={{ color: DASHBOARD_COLORS.headingText }}>
             Flujo financiero
           </h2>
-          <FinanceChart data={MOCK_FINANCE_CHART} ariaLabel="Ingresos y egresos de demostración" />
+          <FinanceChart data={chartData} ariaLabel="Ingresos y egresos de demostración" />
         </div>
 
-        <PeriodSummaryCard summary={MOCK_PERIOD_SUMMARY} />
+        {isPersonaFisica ? (
+          <RecentActivityCard items={activity} />
+        ) : (
+          <PeriodSummaryCard summary={MOCK_PERIOD_SUMMARY} />
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <AttentionCard items={MOCK_ATTENTION_ITEMS} />
-        <div className="flex flex-col justify-center gap-2 xl:col-span-2">
-          <QuickActions actions={MOCK_QUICK_ACTIONS} />
-        </div>
-      </div>
+      {isPersonaFisica ? null : (
+        <>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+            <AttentionCard items={MOCK_ATTENTION_ITEMS} />
+            <div className="flex flex-col justify-center gap-2 xl:col-span-2">
+              <QuickActions actions={MOCK_QUICK_ACTIONS} />
+            </div>
+          </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="xl:col-span-2">
-          <InvoicesTable invoices={MOCK_INVOICES} />
-        </div>
-        <div className="flex flex-col gap-4">
-          <AiInsightsCard insights={MOCK_AI_INSIGHTS} />
-          <DocumentStatusCard status={MOCK_DOCUMENT_STATUS} />
-          <RecentActivityCard items={MOCK_RECENT_ACTIVITY} />
-        </div>
-      </div>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+            <div className="xl:col-span-2">
+              <InvoicesTable invoices={MOCK_INVOICES} />
+            </div>
+            <div className="flex flex-col gap-4">
+              <AiInsightsCard insights={MOCK_AI_INSIGHTS} />
+              <DocumentStatusCard status={MOCK_DOCUMENT_STATUS} />
+              <RecentActivityCard items={MOCK_RECENT_ACTIVITY} />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

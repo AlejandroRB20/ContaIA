@@ -33,12 +33,14 @@ export function KpiCard({ kpi }: { kpi: DashboardKpi }): React.JSX.Element {
       >
         {kpi.value}
       </span>
-      <span className="text-[11.5px] font-bold" style={{ color: deltaColor }}>
-        {kpi.delta}{' '}
-        <span className="font-normal" style={{ color: DASHBOARD_COLORS.fadedText }}>
-          vs. mes anterior
+      {kpi.delta ? (
+        <span className="text-[11.5px] font-bold" style={{ color: deltaColor }}>
+          {kpi.delta}{' '}
+          <span className="font-normal" style={{ color: DASHBOARD_COLORS.fadedText }}>
+            {kpi.deltaCaption ?? 'vs. mes anterior'}
+          </span>
         </span>
-      </span>
+      ) : null}
     </div>
   );
 }

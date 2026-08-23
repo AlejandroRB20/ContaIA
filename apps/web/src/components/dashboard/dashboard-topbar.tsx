@@ -10,6 +10,7 @@ interface DashboardTopbarProps {
   readonly onLogout?: () => void;
   readonly isLoggingOut?: boolean;
   readonly onSwitchCompany?: () => void;
+  readonly switchLabel?: string;
 }
 
 /**
@@ -27,6 +28,7 @@ export function DashboardTopbar({
   onLogout,
   isLoggingOut,
   onSwitchCompany,
+  switchLabel = 'Cambiar empresa',
 }: DashboardTopbarProps): React.JSX.Element {
   return (
     <header
@@ -91,7 +93,7 @@ export function DashboardTopbar({
             className="hidden whitespace-nowrap text-[12.5px] font-medium sm:inline-flex"
             style={{ color: DASHBOARD_COLORS.mutedText }}
           >
-            Cambiar empresa
+            {switchLabel}
           </button>
         ) : null}
 
