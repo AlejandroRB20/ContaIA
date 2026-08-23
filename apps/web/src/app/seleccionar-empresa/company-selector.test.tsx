@@ -148,4 +148,34 @@ describe('CompanySelector', () => {
       '/crear-empresa',
     );
   });
+
+  it('muestra siempre la entrada "Mi contabilidad personal", incluso sin Memberships', () => {
+    mocks.useSession.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { memberships: [] },
+    });
+
+    render(<CompanySelector />);
+
+    expect(screen.getByText('Mi contabilidad personal')).toBeInTheDocument();
+    expect(screen.getByText('Personal')).toBeInTheDocument();
+  });
+
+  it('el botón "Crear cuenta Persona Física" está deshabilitado con aviso "Próximamente"', () => {
+    render(<CompanySelector />);
+
+    const createButton = screen.getByRole('button', { name: 'Crear cuenta Persona Física' });
+    expect(createButton).toBeDisabled();
+    expect(createButton).toHaveAttribute('title', 'Próximamente');
+  });
+
+  it('"Ver demo" navega a /persona-fisica/inicio', () => {
+    render(<CompanySelector />);
+
+    expect(screen.getByRole('link', { name: 'Ver demo' })).toHaveAttribute(
+      'href',
+      '/persona-fisica/inicio',
+    );
+  });
 });

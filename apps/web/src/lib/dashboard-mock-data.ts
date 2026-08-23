@@ -22,12 +22,18 @@
 
 export type DeltaTone = 'up' | 'down';
 
+/** Contexto de trabajo activo — ver plan autorizado de rediseño de dashboard (2026-08-22). */
+export type DashboardContextType = 'persona_moral' | 'persona_fisica';
+
 export interface DashboardKpi {
   readonly id: string;
   readonly label: string;
   readonly value: string;
-  readonly delta: string;
-  readonly deltaTone: DeltaTone;
+  /** Sin `delta` → la tarjeta no muestra comparativo (ej. un valor categórico como el régimen fiscal). */
+  readonly delta?: string;
+  readonly deltaTone?: DeltaTone;
+  /** Reemplaza el texto "vs. mes anterior" por defecto cuando no aplica. */
+  readonly deltaCaption?: string;
   readonly helpText?: string;
 }
 
@@ -241,6 +247,63 @@ export const MOCK_RECENT_ACTIVITY: readonly ActivityItem[] = [
     time: 'Hace 2 días',
   },
 ];
+
+/**
+ * Datos de MOCK del contexto Persona Física (`/persona-fisica/inicio`) — alcance
+ * solo-frontend autorizado el 2026-08-22, sin endpoint ni catálogo SAT real.
+ * Ningún valor aquí debe presentarse como un cálculo fiscal definitivo (ver
+ * `CLAUDE.md` regla 6 y `.claude/skills/contaia-fiscal-safety`); la persistencia
+ * real de una cuenta Persona Física y el cálculo real de ISR quedan para una
+ * EWO fiscal futura.
+ */
+export const MOCK_DASHBOARD_KPIS_PERSONA_FISICA: readonly DashboardKpi[] = [
+  {
+    id: 'ingresos-periodo',
+    label: 'Ingresos del periodo',
+    value: '$48,200',
+    delta: '+5.2%',
+    deltaTone: 'up',
+  },
+  {
+    id: 'isr-estimado',
+    label: 'ISR estimado',
+    value: '$3,120',
+    delta: '-1.4%',
+    deltaTone: 'down',
+    helpText: 'Estimación de demostración — no sustituye el cálculo oficial del SAT.',
+  },
+  { id: 'regimen-fiscal', label: 'Régimen fiscal activo', value: 'RESICO' },
+  {
+    id: 'deducciones-acumuladas',
+    label: 'Deducciones acumuladas',
+    value: '$9,850',
+    delta: '+2.7%',
+    deltaTone: 'up',
+  },
+];
+
+export const MOCK_FINANCE_CHART_PERSONA_FISICA: readonly FinanceChartPoint[] = [
+  { label: 'Ago 1', ingresos: 1200, egresos: 400 },
+  { label: 'Ago 4', ingresos: 1550, egresos: 600 },
+  { label: 'Ago 8', ingresos: 1380, egresos: 520 },
+  { label: 'Ago 11', ingresos: 1720, egresos: 480 },
+  { label: 'Ago 14', ingresos: 1600, egresos: 610 },
+  { label: 'Ago 18', ingresos: 1890, egresos: 530 },
+  { label: 'Ago 22', ingresos: 1740, egresos: 700 },
+  { label: 'Ago 26', ingresos: 2010, egresos: 590 },
+];
+
+export const MOCK_RECENT_ACTIVITY_PERSONA_FISICA: readonly ActivityItem[] = [
+  {
+    id: 'pf-act-1',
+    text: 'Se registró un nuevo ingreso de $4,200.00 por honorarios.',
+    time: 'Hace 3 horas',
+  },
+  { id: 'pf-act-2', text: 'Deducción personal capturada: colegiaturas.', time: 'Ayer' },
+  { id: 'pf-act-3', text: 'Se actualizó la estimación de ISR del periodo.', time: 'Hace 2 días' },
+];
+
+export const MOCK_PERSONA_FISICA_COMPANY_NAME = 'Mi contabilidad personal';
 
 export const MOCK_ASSISTANT_GREETING =
   '¡Hola María! Soy tu asistente de ContaIA. ¿En qué puedo ayudarte hoy?';
