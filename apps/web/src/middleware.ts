@@ -12,6 +12,10 @@ const ACCESS_TOKEN_COOKIE = 'contaia_access_token';
  * para que la vista previa sea navegable sin la cookie de sesion real — no
  * cambia ninguna regla de autenticacion ni autorizacion de la aplicacion
  * productiva.
+ *
+ * `/persona-fisica` sigue el mismo patron (2026-08-22, alcance solo-frontend
+ * autorizado): dashboard de demostracion del contexto Persona Fisica, 100%
+ * datos mock, sin Membership ni companyId real, sin llamada a `apps/api`.
  */
 const PUBLIC_PATH_PREFIXES = [
   '/acceso',
@@ -19,6 +23,7 @@ const PUBLIC_PATH_PREFIXES = [
   '/prohibido',
   '/sesion-expirada',
   '/demo',
+  '/persona-fisica',
 ];
 
 function isPublicPath(pathname: string): boolean {

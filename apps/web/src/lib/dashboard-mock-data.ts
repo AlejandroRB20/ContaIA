@@ -305,6 +305,9 @@ export const MOCK_RECENT_ACTIVITY_PERSONA_FISICA: readonly ActivityItem[] = [
 
 export const MOCK_PERSONA_FISICA_COMPANY_NAME = 'Mi contabilidad personal';
 
+/** Nombre mock del visitante de `/persona-fisica/inicio` — ruta publica, sin sesion real. */
+export const MOCK_PERSONA_FISICA_USER_NAME = { firstName: 'Usuario', lastName: 'Demo' } as const;
+
 export const MOCK_ASSISTANT_GREETING =
   '¡Hola María! Soy tu asistente de ContaIA. ¿En qué puedo ayudarte hoy?';
 
