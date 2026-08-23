@@ -31,6 +31,11 @@ describe('middleware', () => {
     expect(response.headers.get('location')).toContain('/acceso/iniciar-sesion');
   });
 
+  it('permite /persona-fisica/inicio como ruta publica sin cookie de sesion', () => {
+    const response = middleware(requestFor('/persona-fisica/inicio'));
+    expect(isRedirect(response)).toBe(false);
+  });
+
   it('redirige a login una ruta protegida real sin cookie de sesion', () => {
     const response = middleware(requestFor('/acme/inicio'));
     expect(isRedirect(response)).toBe(true);

@@ -28,8 +28,9 @@ function initialsOf(name: string): string {
 export type AppShellContextType = 'persona_moral' | 'persona_fisica';
 
 interface AppShellProps {
-  user: UserProfile;
-  /** Contexto de trabajo activo — 'persona_fisica' no requiere `membership`/`companyId` (ruta demo/mock). */
+  /** Solo se leen `firstName`/`lastName` — permite pasar un usuario mock en contexto Persona Física. */
+  user: Pick<UserProfile, 'firstName' | 'lastName'>;
+  /** Contexto de trabajo activo — 'persona_fisica' no requiere `membership`/`companyId` (ruta demo/mock, sin sesión). */
   contextType?: AppShellContextType;
   membership?: MembershipSummary;
   companyId?: string;
