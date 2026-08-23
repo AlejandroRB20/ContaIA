@@ -53,7 +53,7 @@ jobs:
             RANGE="${{ github.event.before }}...${{ github.sha }}"
           fi
 
-          FILES="$(git diff --name-only "$RANGE" -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.json' '*.md' '*.yml' '*.yaml' | tr '\n' ' ')"
+          FILES="$(git diff --name-only --diff-filter=d "$RANGE" -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.json' '*.md' '*.yml' '*.yaml' | tr '\n' ' ')"
 
           if [ -z "$FILES" ]; then
             echo "No changed files require format check."
