@@ -2,14 +2,14 @@
 
 ## Metadatos
 
-| Campo | Valor |
-| --- | --- |
-| Registro de cierre | 2026-08-07 |
-| Auditor | Codex |
-| Tipo | Auditoría final independiente `READ ONLY` |
-| Snapshot auditado | `84babc183e84885f56284de5142ee70d72d3cf84` |
-| Commit de código | `3de9a6cb8744439326da1dbe8ce51e2f3f00b24a` |
-| Alcance | `E5-S3-T06` — extracción de encabezado CFDI 4.0, emisor, receptor y folio fiscal |
+| Campo               | Valor                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| Registro de cierre  | 2026-08-07                                                                                 |
+| Auditor             | Codex                                                                                      |
+| Tipo                | Auditoría final independiente `READ ONLY`                                                  |
+| Snapshot auditado   | `84babc183e84885f56284de5142ee70d72d3cf84`                                                 |
+| Commit de código    | `3de9a6cb8744439326da1dbe8ce51e2f3f00b24a`                                                 |
+| Alcance             | `E5-S3-T06` — extracción de encabezado CFDI 4.0, emisor, receptor y folio fiscal           |
 | Hardening posterior | `069a776` — endurecimiento de pruebas posterior al snapshot; no modifica producción de T06 |
 
 ## Veredicto
@@ -29,9 +29,9 @@ La auditoría independiente sobre el snapshot indicado verificó la extracción 
 
 ## Anomalía documentada
 
-| ID | Severidad | Descripción | Impacto | Estado |
-| --- | --- | --- | --- | --- |
-| `L-T06-01` | `BAJO` | Con `core.autocrlf=true`, una autoverificación de imports de la spec conserva un `\r` residual al dividir por `\n`; el objeto Git integrado se verificó como LF puro. | Falso negativo de infraestructura de pruebas; no afecta el código ni el comportamiento de producción. | Documentada; sin corrección de producción requerida. |
+| ID         | Severidad | Descripción                                                                                                                                                           | Impacto                                                                                               | Estado                                               |
+| ---------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `L-T06-01` | `BAJO`    | Con `core.autocrlf=true`, una autoverificación de imports de la spec conserva un `\r` residual al dividir por `\n`; el objeto Git integrado se verificó como LF puro. | Falso negativo de infraestructura de pruebas; no afecta el código ni el comportamiento de producción. | Documentada; sin corrección de producción requerida. |
 
 ## Hardening posterior
 

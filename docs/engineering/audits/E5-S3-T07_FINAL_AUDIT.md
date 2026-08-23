@@ -2,13 +2,13 @@
 
 ## Metadatos
 
-| Campo | Valor |
-| --- | --- |
-| Registro de cierre | 2026-08-07 |
-| Auditor | Codex |
-| Tipo | Auditoría final independiente `READ ONLY` |
-| Commits auditados | `1abb93d1c9fa7322dc5d4f4f7b4a05b713b3ac86`; `069a776b5d1aebfdb01a9875920a059bc0725ac3`; `f74f65e218578516eceaabd75202c320a4ca41cc` |
-| Alcance | `E5-S3-T07` — extracción de conceptos CFDI 4.0 |
+| Campo              | Valor                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Registro de cierre | 2026-08-07                                                                                                                         |
+| Auditor            | Codex                                                                                                                              |
+| Tipo               | Auditoría final independiente `READ ONLY`                                                                                          |
+| Commits auditados  | `1abb93d1c9fa7322dc5d4f4f7b4a05b713b3ac86`; `069a776b5d1aebfdb01a9875920a059bc0725ac3`; `f74f65e218578516eceaabd75202c320a4ca41cc` |
+| Alcance            | `E5-S3-T07` — extracción de conceptos CFDI 4.0                                                                                     |
 
 ## Veredicto
 
