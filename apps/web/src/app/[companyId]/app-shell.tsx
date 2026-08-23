@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import type { MembershipSummary, UserProfile } from '@contaia/types';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,9 +38,10 @@ interface AppShellProps {
  * (EWO-frontend-ui-02). La navegación se filtra por permisos del Rol actual
  * (cosmético — la autorización real siempre ocurre en el servidor,
  * docs/19_FRONTEND_IMPLEMENTATION_PLAN.md sección 11). Los módulos que
- * todavía no tienen ruta real (Contabilidad, Documentos, Reportes,
- * Asistente IA) se muestran sin `href` — visibles pero no navegables, para
- * no presentar funcionalidad falsa como real.
+ * todavía no tienen ruta real (Contabilidad, Reportes, Asistente IA) se
+ * muestran sin `href` — visibles pero no navegables, para no presentar
+ * funcionalidad falsa como real. Documentos sí tiene ruta real y se
+ * muestra solo si el usuario tiene `document.read`.
  */
 export function AppShell({
   user,
@@ -55,7 +56,9 @@ export function AppShell({
   const logout = useLogout();
 
   const inicioHref = `/${companyId}/inicio`;
+  const documentosHref = `/${companyId}/documentos`;
   const canReadCompanies = permissions.includes('company.read');
+  const canReadDocuments = permissions.includes('document.read');
 
   const navGroups: DashboardNavGroup[] = [
     {
@@ -63,7 +66,14 @@ export function AppShell({
       items: [
         { id: 'inicio', label: 'Inicio', href: inicioHref, active: pathname === inicioHref },
         { id: 'contabilidad', label: 'Contabilidad' },
-        { id: 'documentos', label: 'Documentos' },
+        canReadDocuments
+          ? {
+              id: 'documentos',
+              label: 'Documentos',
+              href: documentosHref,
+              active: pathname.startsWith(documentosHref),
+            }
+          : { id: 'documentos', label: 'Documentos' },
         ...(canReadCompanies
           ? [
               {

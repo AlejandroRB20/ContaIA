@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Funcionalidad web ContaIA'
+  short_description: 'Construye flujos web accesibles de ContaIA'
+  default_prompt: 'Usa $contaia-web-feature para implementar este flujo web de ContaIA.'

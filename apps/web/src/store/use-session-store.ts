@@ -7,7 +7,7 @@ import { create } from 'zustand';
  * seccion 6: "nada mas"). Nunca cachea datos de negocio — eso es
  * responsabilidad de TanStack Query.
  */
-interface SessionState {
+export interface SessionState {
   user: PublicUser | null;
   activeCompanyId: string | null;
   permissions: string[];

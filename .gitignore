@@ -39,6 +39,9 @@ venv/
 .idea/
 *.iml
 
+# Obsidian local configuration
+docs/.obsidian/
+
 # Sistemas operativos
 .DS_Store
 Thumbs.db
@@ -73,3 +76,8 @@ coverage/
 # Husky (mantener el directorio versionado, no los locks internos)
 .husky/_/
 
+# Worktrees efímeros creados por Claude Code
+.claude/worktrees/
+
+.worktrees/
+.audit-worktrees/

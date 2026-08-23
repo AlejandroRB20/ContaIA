@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useParams } from 'next/navigation';
 
@@ -11,7 +11,8 @@ import { useSession } from '@/hooks/use-session';
  * (EWO-frontend-ui-02). El nombre de empresa viene de la sesión real; los
  * indicadores, la gráfica, las facturas y la actividad son datos de MOCK
  * centralizados en `lib/dashboard-mock-data.ts` hasta que exista el
- * contrato de API correspondiente.
+ * contrato de API correspondiente. El acceso al módulo de Documentos vive
+ * en la barra lateral (`app-shell.tsx`), gateado por `document.read`.
  */
 export default function InicioPage(): React.JSX.Element {
   const params = useParams();

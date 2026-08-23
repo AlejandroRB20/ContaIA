@@ -177,16 +177,20 @@ _Nota de grupo:_ ninguno de estos endpoints requiere `companyId`; operan antes o
 
 ### 9.5 Documents y CFDI
 
-_Nota de grupo:_ la carga de archivos sigue el patrón de URL prefirmada (decisión obligatoria 9 y sección 14): `API-0023` no recibe el archivo binario, solo inicia la intención de carga.
+_Nota de grupo:_ la carga de archivos sigue el patrón de URL prefirmada (decisión obligatoria 9 y sección 14): `API-0023` no recibe el archivo binario, solo inicia la intención de carga. La columna **Permiso** de este grupo enuncia la clave del catálogo `Permission`/`RolePermission` que el endpoint DEBE exigir; la matriz canónica por acción y sus roles autorizados viven en `docs/04_BUSINESS_RULES.md` **BR-PERM-004** (D-011). Toda ruta sigue exigiendo además Membresía vigente y aislamiento por Empresa: la clave se suma a esa condición, nunca la sustituye.
 
-| ID       | Método y ruta                           | Propósito                                              | Actor                                     | Permiso                    | Idemp.                 | Auditoría | BR                      | Workflow |
-| -------- | --------------------------------------- | ------------------------------------------------------ | ----------------------------------------- | -------------------------- | ---------------------- | --------- | ----------------------- | -------- |
-| API-0023 | `POST /companies/{companyId}/documents` | Iniciar carga (devuelve URL prefirmada + `documentId`) | Auxiliar, Contador                        | Rol con permiso de captura | Sí (`Idempotency-Key`) | Sí        | BR-DOC-001, BR-DOC-002  | 6        |
-| API-0024 | `GET /companies/{companyId}/documents`  | Listar Documentos                                      | Cualquier Rol con Membresía               | Membresía vigente          | No aplica              | No        | BR-DOC-001              | 6        |
-| API-0025 | `GET /documents/{documentId}`           | Consultar Documento y su estado                        | Cualquier Rol con Membresía en su Empresa | Pertenencia a la Empresa   | No aplica              | No        | BR-DOC-001, BR-XML-001  | 6, 7     |
-| API-0026 | `GET /documents/{documentId}/download`  | Obtener URL de descarga segura y temporal              | Cualquier Rol con Membresía               | Pertenencia a la Empresa   | No aplica              | Sí        | BR-DOC-001              | 6        |
-| API-0027 | `GET /documents/{documentId}/cfdi`      | Consultar datos extraídos del CFDI                     | Auxiliar, Contador                        | Pertenencia a la Empresa   | No aplica              | No        | BR-CFDI-002, BR-XML-002 | 7        |
-| API-0028 | `GET /companies/{companyId}/cfdi`       | Listar CFDI de la Empresa                              | Auxiliar, Contador                        | Membresía vigente          | No aplica              | No        | BR-CFDI-001 a 003       | 7        |
+| ID       | Método y ruta                           | Propósito                                              | Actor                                                   | Permiso              | Idemp.                 | Auditoría | BR                                   | Workflow |
+| -------- | --------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------- | -------------------- | ---------------------- | --------- | ------------------------------------ | -------- |
+| API-0023 | `POST /companies/{companyId}/documents` | Iniciar carga (devuelve URL prefirmada + `documentId`) | Administrador, Contador, Auxiliar                       | `document.upload`    | Sí (`Idempotency-Key`) | Sí        | BR-DOC-001, BR-DOC-002, BR-PERM-004  | 6        |
+| API-0024 | `GET /companies/{companyId}/documents`  | Listar Documentos                                      | Administrador, Contador, Auxiliar, Supervisor, Auditor  | `document.read`      | No aplica              | No        | BR-DOC-001, BR-PERM-004              | 6        |
+| API-0025 | `GET /documents/{documentId}`           | Consultar Documento y su estado                        | Administrador, Contador, Auxiliar, Supervisor, Auditor  | `document.read`      | No aplica              | No        | BR-DOC-001, BR-XML-001, BR-PERM-004  | 6, 7     |
+| API-0026 | `GET /documents/{documentId}/download`  | Obtener URL de descarga segura y temporal              | Administrador, Contador, Auxiliar, Supervisor, Auditor  | `document.download`† | No aplica              | Sí        | BR-DOC-001, BR-PERM-004              | 6        |
+| API-0027 | `GET /documents/{documentId}/cfdi`      | Consultar datos extraídos del CFDI                     | Administrador, Contador, Auxiliar, Supervisor, Auditor* | `cfdi.read`          | No aplica              | No        | BR-CFDI-002, BR-XML-002, BR-PERM-004 | 7        |
+| API-0028 | `GET /companies/{companyId}/cfdi`       | Listar CFDI de la Empresa                              | Administrador, Contador, Auxiliar, Supervisor, Auditor* | `cfdi.read`          | No aplica              | No        | BR-CFDI-001 a 003, BR-PERM-004       | 7        |
+
+`*` Supervisor y Auditor acceden vía `cfdi.read`, estrictamente de lectura (D-011, `brain/DECISIONS.md`).
+
+`†` `API-0026` DEBE exigir `document.download`. **`document.read` no autoriza la descarga del binario** (D-011, contrato vinculante punto 10): consultar metadatos y obtener el archivo almacenado son dos capacidades distintas y se conceden por separado. La misma clave gobierna la descarga del **XML original de un CFDI** — es el archivo del Documento origen, no un recurso del módulo `cfdi`: **`cfdi.read` tampoco autoriza descargarlo**. El Estudiante no recibe ninguna de estas claves (opera en sandbox, `docs/11_SECURITY_ARCHITECTURE.md` sección 9).
 
 ### 9.6 Chart of Accounts
 
@@ -346,18 +350,18 @@ Incluye encabezado `Location: /jobs/{jobId}`.
 
 **Categorías de error:**
 
-| Categoría           | Código de ejemplo         | HTTP    | Reintentable                                              |
-| ------------------- | ------------------------- | ------- | --------------------------------------------------------- |
-| Validación          | `VALIDATION_ERROR`        | 400     | Sí, tras corregir                                         |
-| Autenticación       | `AUTHENTICATION_ERROR`    | 401     | Sí, tras reautenticar                                     |
-| Autorización        | `AUTHORIZATION_ERROR`     | 403     | No                                                        |
-| Recurso inexistente | `NOT_FOUND`               | 404     | No                                                        |
-| Conflicto           | `CONFLICT`                | 409     | Depende (ver sección 13)                                  |
-| Duplicidad          | `DUPLICATE`               | 409     | No (recurso ya existe)                                    |
-| Regla de negocio    | `BUSINESS_RULE_VIOLATION` | 422     | Depende de la regla                                       |
-| Límite de uso       | `RATE_LIMIT_EXCEEDED`     | 429     | Sí, tras esperar                                          |
-| Dependencia externa | `DEPENDENCY_ERROR`        | 502/503 | Sí                                                        |
-| Error interno       | `INTERNAL_ERROR`          | 500     | Sí, sin detalle técnico expuesto (BR-ERR-002, BR-SEC-003) |
+| Categoría           | Código de ejemplo         | HTTP    | Reintentable                                                                                                                                                                                              |
+| ------------------- | ------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Validación          | `VALIDATION_ERROR`        | 400     | Sí, tras corregir                                                                                                                                                                                         |
+| Autenticación       | `AUTHENTICATION_ERROR`    | 401     | Sí, tras reautenticar                                                                                                                                                                                     |
+| Autorización        | `AUTHORIZATION_ERROR`     | 403     | No                                                                                                                                                                                                        |
+| Recurso inexistente | `NOT_FOUND`               | 404     | No                                                                                                                                                                                                        |
+| Conflicto           | `CONFLICT`                | 409     | Depende (ver sección 13)                                                                                                                                                                                  |
+| Duplicidad          | `DUPLICATE`               | 409     | No (recurso ya existe) — ⚠ **no aplica al Folio Fiscal duplicado detectado durante la extracción asíncrona de CFDI**: ese caso lo resuelve el worker conforme a Q-001 (sección 13), no una respuesta HTTP |
+| Regla de negocio    | `BUSINESS_RULE_VIOLATION` | 422     | Depende de la regla                                                                                                                                                                                       |
+| Límite de uso       | `RATE_LIMIT_EXCEEDED`     | 429     | Sí, tras esperar                                                                                                                                                                                          |
+| Dependencia externa | `DEPENDENCY_ERROR`        | 502/503 | Sí                                                                                                                                                                                                        |
+| Error interno       | `INTERNAL_ERROR`          | 500     | Sí, sin detalle técnico expuesto (BR-ERR-002, BR-SEC-003)                                                                                                                                                 |
 
 ## 12. Paginación, filtrado y ordenamiento
 
@@ -370,7 +374,17 @@ Incluye encabezado `Location: /jobs/{jobId}`.
 - **Carga de XML / creación de Pólizas / conversaciones de IA:** requieren encabezado `Idempotency-Key` generado por el cliente; el servidor almacena la clave y, ante una repetición con la misma clave, devuelve la respuesta original sin duplicar el efecto (BR-ERR-003).
 - **Aprobaciones y rechazos:** usan **bloqueo optimista** vía encabezado `If-Match` con la versión actual del recurso (por ejemplo, de la Póliza o el Caso de Revisión). Si la versión enviada no coincide con la actual, el servidor responde `409 CONFLICT` — **esta es la resolución concreta al riesgo de concurrencia en aprobaciones simultáneas**, señalado como pendiente en `docs/06_SYSTEM_WORKFLOWS.md` y `docs/07_SOFTWARE_ARCHITECTURE.md`.
 - **Edición concurrente de configuración** (`PATCH /companies/{companyId}`, `PATCH /memberships/{membershipId}`): mismo mecanismo de `If-Match`.
-- **Prevención de duplicados de CFDI:** el Folio Fiscal (UUID del CFDI) es único por Empresa. Si `POST /companies/{companyId}/documents` procesa un XML cuyo Folio Fiscal ya existe en esa Empresa, el servidor responde `409 DUPLICATE` con una referencia al Documento existente — **esta es la resolución concreta al riesgo de deduplicación de CFDI**, señalado como pendiente en documentos anteriores.
+- **Prevención de duplicados de CFDI:** el Folio Fiscal (UUID del CFDI) es único por Empresa — la restricción `@@unique([companyId, folioFiscal])` lo garantiza **en el dato**, y eso no cambia.
+
+  > ⚠ **SUSTITUIDO (2026-07-25) — la respuesta `409 DUPLICATE` ya no describe el comportamiento del procesamiento de XML.** Dos motivos:
+  >
+  > 1. **La extracción del CFDI es asíncrona.** `POST /companies/{companyId}/documents` solo crea el Documento y devuelve una URL prefirmada; **no** parsea el XML ni conoce el Folio Fiscal en ese momento. Quien lo descubre es el **worker** `xml-extraction`, que no atiende ninguna petición HTTP y por tanto **no puede devolver un `409`** — solo puede actuar sobre estados persistidos (`Document`, `Job`).
+  > 2. **La política ante folio duplicado NO está aprobada.** Es la business rule abierta **Q-001** (`brain/QUESTIONS.md`). Hasta que el responsable de producto la resuelva, **ningún** camino puede cerrar el caso automáticamente.
+  >
+  > **Comportamiento vigente mientras Q-001 siga abierta:** el worker detecta la colisión por evidencia positiva, **conserva la evidencia**, **registra un incidente** con métrica dedicada, deja el `Document` en `PROCESSING` y el `Job` en `FAILED`, y **no** emite `409`, **no** marca `REJECTED`, **no** marca `PROCESSING_FAILED`, **no** lanza `UnrecoverableError` y **no** cierra el caso como duplicado. No existe todavía una resolución fiscal definitiva: el flujo queda **pendiente de resolución conforme a Q-001**. Detalle normativo en `docs/engineering/EWO-005_BLOCK_E_ARCHITECTURE_ADDENDUM.md` AD-3, AD-10.2 CASO F y §10.2.3.
+  >
+  > Un `409 DUPLICATE` **síncrono** seguiría siendo válido únicamente si en el futuro un endpoint detectara el duplicado **antes** de encolar el trabajo; ese endpoint no existe hoy.
+
 - **Reintentos:** solo se reintenta con la misma `Idempotency-Key`; reintentar sin ella puede crear un recurso duplicado y es responsabilidad del cliente evitarlo.
 
 ## 14. Archivos y procesamiento documental
@@ -559,7 +573,7 @@ flowchart TD
     D -- No --> F{Error de autorizacion?}
     F -- Si --> G[403 AUTHORIZATION_ERROR]
     F -- No --> H{Conflicto de version o duplicado?}
-    H -- Si --> I[409 CONFLICT o DUPLICATE]
+    H -- Si --> I[409 CONFLICT o DUPLICATE - no aplica a folio CFDI async, ver seccion 13]
     H -- No --> J{Regla de negocio violada?}
     J -- Si --> K[422 BUSINESS_RULE_VIOLATION]
     J -- No --> L{Error interno no anticipado?}
@@ -602,17 +616,17 @@ Todos estos puntos son consistentes con `docs/01_PRD.md` (sección 19, "Fuera de
 
 ## 24. Riesgos y decisiones pendientes
 
-| Tipo                        | Ítem                                                                                                                                                                                                                                      |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Decisión tomada**         | Bloqueo optimista (`If-Match`) para aprobaciones simultáneas de Pólizas y Casos de Revisión (sección 13), resolviendo el riesgo de concurrencia heredado de AWO-002/AWO-003.                                                              |
-| **Decisión tomada**         | Deduplicación de CFDI por Folio Fiscal único por Empresa, con respuesta `409 DUPLICATE` (sección 13), resolviendo el riesgo heredado de AWO-002/AWO-003.                                                                                  |
-| **Decisión tomada**         | Carga de archivos vía URL prefirmada, sin pasar el binario por el servidor de aplicación (sección 14).                                                                                                                                    |
-| **Supuesto**                | El cierre de Ejercicio (`API-0022`) lo ejecuta el Rol Administrador, por analogía con BR-CFG-001; no hay una regla de negocio que lo determine de forma explícita (heredado de `docs/06_SYSTEM_WORKFLOWS.md`).                            |
-| **Supuesto**                | El campo `owner` de una Membresía se expone como metadato informativo sin efecto en la autorización (BR-PERM-003).                                                                                                                        |
-| **Riesgo**                  | Si la deduplicación por Folio Fiscal no se implementa exactamente como se diseña aquí (por ejemplo, si se omite el índice de unicidad a nivel de dato), el riesgo original de duplicados reaparece — ver recomendación en la sección 25.  |
-| **Riesgo**                  | El modelo de Job único (sección 15) reutilizado para tipos de trabajo muy distintos (extracción de XML, generación de reportes, IA) podría requerir subtipos con contratos de `result` distintos; este documento no los detalla por tipo. |
-| **Pendiente de validación** | Umbrales de rate limiting, tamaño máximo de archivo, periodo de transición de deprecación (secciones 18, 19) — todos remitidos a `docs/11_SECURITY_ARCHITECTURE.md` o a decisión del responsable de producto.                             |
-| **Pendiente de validación** | Mecanismo concreto de MFA (sección 6) — remitido a `docs/11_SECURITY_ARCHITECTURE.md`.                                                                                                                                                    |
+| Tipo                        | Ítem                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Decisión tomada**         | Bloqueo optimista (`If-Match`) para aprobaciones simultáneas de Pólizas y Casos de Revisión (sección 13), resolviendo el riesgo de concurrencia heredado de AWO-002/AWO-003.                                                                                                                                                                                          |
+| **Decisión tomada**         | Deduplicación de CFDI por Folio Fiscal único por Empresa (restricción `@@unique([companyId, folioFiscal])` — **vigente**). ⚠ La parte de esta decisión relativa a la respuesta `409 DUPLICATE` quedó **SUSTITUIDA** el 2026-07-25: la extracción es asíncrona y la política ante folio duplicado es la business rule abierta **Q-001**. Ver la nota de la sección 13. |
+| **Decisión tomada**         | Carga de archivos vía URL prefirmada, sin pasar el binario por el servidor de aplicación (sección 14).                                                                                                                                                                                                                                                                |
+| **Supuesto**                | El cierre de Ejercicio (`API-0022`) lo ejecuta el Rol Administrador, por analogía con BR-CFG-001; no hay una regla de negocio que lo determine de forma explícita (heredado de `docs/06_SYSTEM_WORKFLOWS.md`).                                                                                                                                                        |
+| **Supuesto**                | El campo `owner` de una Membresía se expone como metadato informativo sin efecto en la autorización (BR-PERM-003).                                                                                                                                                                                                                                                    |
+| **Riesgo**                  | Si la deduplicación por Folio Fiscal no se implementa exactamente como se diseña aquí (por ejemplo, si se omite el índice de unicidad a nivel de dato), el riesgo original de duplicados reaparece — ver recomendación en la sección 25.                                                                                                                              |
+| **Riesgo**                  | El modelo de Job único (sección 15) reutilizado para tipos de trabajo muy distintos (extracción de XML, generación de reportes, IA) podría requerir subtipos con contratos de `result` distintos; este documento no los detalla por tipo.                                                                                                                             |
+| **Pendiente de validación** | Umbrales de rate limiting, tamaño máximo de archivo, periodo de transición de deprecación (secciones 18, 19) — todos remitidos a `docs/11_SECURITY_ARCHITECTURE.md` o a decisión del responsable de producto.                                                                                                                                                         |
+| **Pendiente de validación** | Mecanismo concreto de MFA (sección 6) — remitido a `docs/11_SECURITY_ARCHITECTURE.md`.                                                                                                                                                                                                                                                                                |
 
 ## 25. Recomendaciones para Database Design
 
@@ -639,7 +653,7 @@ Todos estos puntos son consistentes con `docs/01_PRD.md` (sección 19, "Fuera de
 
 - Se intercambiaron las posiciones `docs/08` y `docs/09` (API Design y Database Design), ambos placeholders vacíos, para que el orden de archivos coincida con el orden explícito de Work Orders que la propia AWO-004 declara (API Design = AWO-004, Database Design = AWO-005). Se corrigieron todas las referencias cruzadas en `docs/04_BUSINESS_RULES.md`, `docs/05_SYSTEM_DOMAIN_MODEL.md`, `docs/06_SYSTEM_WORKFLOWS.md` y `docs/07_SOFTWARE_ARCHITECTURE.md`.
 - El catálogo de endpoints (sección 9) se documentó en formato de tabla compacta por grupo de recursos, en vez de un bloque expandido de 14 campos por cada uno de los 55 endpoints, para mantener el documento manejable. Los campos "parámetros", "cuerpo de solicitud" y "respuesta exitosa" no se repiten por endpoint porque siguen los contratos estándar de las secciones 10 y 11; las particularidades de cada grupo se explican en la "nota de grupo" cuando existen. Esta decisión de formato se declara explícitamente aquí para que sea auditable.
-- Se resolvieron dos riesgos heredados de `docs/06_SYSTEM_WORKFLOWS.md` y `docs/07_SOFTWARE_ARCHITECTURE.md` con decisiones concretas de contrato: concurrencia en aprobaciones (bloqueo optimista vía `If-Match`) y deduplicación de CFDI (unicidad de Folio Fiscal por Empresa, `409 DUPLICATE`).
+- Se resolvieron dos riesgos heredados de `docs/06_SYSTEM_WORKFLOWS.md` y `docs/07_SOFTWARE_ARCHITECTURE.md` con decisiones concretas de contrato: concurrencia en aprobaciones (bloqueo optimista vía `If-Match` — **vigente**) y deduplicación de CFDI (unicidad de Folio Fiscal por Empresa — **vigente en el dato**; la respuesta `409 DUPLICATE` quedó **SUSTITUIDA** el 2026-07-25, y el tratamiento del duplicado es la business rule abierta **Q-001** — ver sección 13).
 - Se decidió que la "empresa activa" es una noción exclusiva de interfaz; la API siempre exige `companyId` explícito en la ruta, sin estado implícito de sesión, para reforzar técnicamente BR-GLB-001 y la decisión obligatoria 7 de esta Work Order.
 - Ninguna cifra de límites (rate limiting, tamaño de archivo, periodo de deprecación) se inventó; todas quedaron marcadas como pendientes de validación en `docs/11_SECURITY_ARCHITECTURE.md`, conforme a la instrucción explícita de la Work Order.
 
