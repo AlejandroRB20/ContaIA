@@ -5,9 +5,9 @@
   "description": "Frontend de ContaIA (apps/web). EWO-001: pagina tecnica de estado unicamente — ver docs/19_FRONTEND_IMPLEMENTATION_PLAN.md.",
   "license": "UNLICENSED",
   "scripts": {
-    "dev": "next dev -p ${WEB_PORT:-3000}",
+    "dev": "node -e \"require('child_process').execSync('next dev -p ' + (process.env.WEB_PORT || 3000), { stdio: 'inherit' })\"",
     "build": "next build",
-    "start": "next start -p ${WEB_PORT:-3000}",
+    "start": "node -e \"require('child_process').execSync('next start -p ' + (process.env.WEB_PORT || 3000), { stdio: 'inherit' })\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
